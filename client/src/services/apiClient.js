@@ -70,6 +70,12 @@ export const apiClient = {
   getCustomerToken(trackingToken) {
     return request(`/api/v1/public/tokens/${encodeURIComponent(trackingToken)}`);
   },
+  updateTokenPreferences(trackingToken, travelTimeBufferMinutes) {
+    return request(`/api/v1/public/tokens/${encodeURIComponent(trackingToken)}/preferences`, {
+      method: 'PATCH',
+      body: { travel_time_buffer_minutes: travelTimeBufferMinutes },
+    });
+  },
   verifyArrival(trackingToken, qrToken) {
     return request(`/api/v1/public/tokens/${encodeURIComponent(trackingToken)}/verify-arrival`, {
       method: 'POST',

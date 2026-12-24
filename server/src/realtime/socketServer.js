@@ -346,6 +346,20 @@ export function createSocketServer({
         ...makeEventMeta(adRoom),
       });
     },
+
+    emitPriorityAlert({ establishmentId, serviceId, tokenCode, previousPriority, newPriority, reasonCategory, changedBy }) {
+      const payload = {
+        token_code: tokenCode,
+        previous_priority: previousPriority,
+        new_priority: newPriority,
+        reason_category: reasonCategory,
+        changed_by: changedBy,
+      };
+      const stRoom = staffServiceRoom(serviceId);
+      io.to(stRoom).emit('priority:alert', { ...payload, ...makeEventMeta(`${stRoom}:prio`) });
+      const adRoom = adminEstablishmentRoom(establishmentId);
+      io.to(adRoom).emit('priority:alert', { ...payload, ...makeEventMeta(`${adRoom}:prio`) });
+    },
   };
 
   return {

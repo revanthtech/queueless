@@ -4,6 +4,22 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 6: Smart Return-Time Prediction
+
+- **Summary:** Implemented the deterministic zero-ML return-window prediction engine, outlier filtering, hysteresis stability, deduplicated `DELAY_ALERT` notifications over Socket.IO, live customer travel-time buffer preference updates, and staff delay + audited priority elevation endpoints.
+- **Files Created / Updated:**
+  - `server/src/repositories/predictionRepository.js`
+  - `server/src/services/predictionService.js` (`isDurationSampleOutlier`, `estimateServiceDuration`, `computeInServiceRemainingMinutes`, `computeDynamicReturnWindow`, `shouldUpdateWindow`, `formatDelayShiftMessage`, `shouldEmitDelayAlert`)
+  - Updated `server/src/services/queueService.js`, `server/src/controllers/tokenController.js`, `server/src/routes/{tokenRoutes,index}.js`, `server/src/realtime/socketServer.js` (`emitPriorityAlert`), `server/src/server.js`
+  - Updated `client/src/services/apiClient.js` (`updateTokenPreferences`) and `client/src/pages/customer/LiveTokenPage.jsx` (live travel-time buffer editor)
+  - Added `tests/server/p6-prediction.test.js`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **36/36 passed** (`4714.67ms`).
+  - `npm.cmd --prefix client run build`: **Passed** (`11.41s`, `1736` modules).
+  - `verify-phase4.mjs` (SSR): **15/15 routes rendered cleanly** + `extractQrToken` + role-isolation assertions passed.
+
+---
+
 ## 2026-12-24 — Phase 5: Real-Time Queue Tracking (Socket.IO)
 
 - **Summary:** Implemented authorized Socket.IO server rooms, monotonic post-commit emitters, client live tracking hook with deduplication and REST resync on reconnect, connection status badges, and real Socket.IO integration tests.

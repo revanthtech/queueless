@@ -70,10 +70,10 @@
 
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
-| P6-01 | Implement duration sample recording & outlier filtering | Backend | Not Started | P5-01 | Feeds dynamic estimation |
-| P6-02 | Implement dynamic return-window engine & zero-counter handling | Backend | Not Started | P6-01 | Never emits exact wait promise |
-| P6-03 | Implement `travel_time_buffer_minutes` update & return-prompt cue | Full-stack | Not Started | P6-02 | Does not alter queue position |
-| P6-04 | Implement automated & staff-triggered `DELAY_ALERT` notifications | Full-stack | Not Started | P6-02 | Respects delay alert threshold |
+| P6-01 | Implement duration sample recording & outlier filtering | Backend | Completed | P5-01 | `predictionService.js` + `predictionRepository.js`; IQR & sanity bounds filter invalid/extreme samples |
+| P6-02 | Implement dynamic return-window engine & zero-counter handling | Backend | Completed | P6-01 | Conservative 35/65 spread, in-service remaining floor, `< 5 min` hysteresis, null window when 0 counters |
+| P6-03 | Implement `travel_time_buffer_minutes` update & return-prompt cue | Full-stack | Completed | P6-02 | `PATCH /api/v1/public/tokens/:trackingToken/preferences` + `LiveTokenPage` live editor |
+| P6-04 | Implement automated & staff-triggered `DELAY_ALERT` notifications | Full-stack | Completed | P6-02 | `POST /api/v1/staff/services/:serviceId/delay`, `PATCH /api/v1/staff/tokens/:publicId/priority` + `priority_audit_logs`, deduped `DELAY_ALERT` via Socket.IO; `36/36` tests passed |
 
 ---
 

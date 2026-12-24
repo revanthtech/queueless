@@ -39,5 +39,47 @@ export function createTokenController({ queueService }) {
         return next(err);
       }
     },
+
+    updatePreferences(req, res, next) {
+      try {
+        const token = queueService.updateCustomerPreferences({
+          rawTrackingToken: req.params.trackingToken,
+          travelTimeBufferMinutes: req.body?.travel_time_buffer_minutes,
+        });
+        return res.status(200).json({ data: token });
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    applyServiceDelay(req, res, next) {
+      try {
+        const result = queueService.applyServiceDelay({
+          serviceId: req.params.serviceId,
+          establishmentId: req.user.establishment_id,
+          delayMinutes: req.body?.delay_minutes,
+          delayReason: req.body?.delay_reason,
+        });
+        return res.status(200).json({ data: result });
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    updateTokenPriority(req, res, next) {
+      try {
+        const result = queueService.updateTokenPriority({
+          publicId: req.params.publicId,
+          establishmentId: req.user.establishment_id,
+          newPriority: req.body?.priority_level,
+          reasonCategory: req.body?.reason_category,
+          reasonNote: req.body?.reason_note,
+          actor: req.user,
+        });
+        return res.status(200).json({ data: result });
+      } catch (err) {
+        return next(err);
+      }
+    },
   };
 }

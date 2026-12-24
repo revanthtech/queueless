@@ -10,11 +10,11 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 5 — Live queue tracking (**Completed**)
-- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` (`useTokenRealtime`, `ConnectionStatusBadge`, dedupe + auto REST resync on reconnect)
-- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables) + `qrcode` + `socket.io` (authorized rooms, monotonic post-commit emitters, zero PII in public rooms) + `HttpOnly` cookie sessions + `scrypt`
-- **Tests (`tests/`):** `30/30` automated `node:test` server & Socket.IO tests passing + `15/15` SSR routes verified
-- **Next Phase:** Phase 6 — Smart return-time prediction
+- **Phase:** Phase 6 — Smart return-time prediction (**Completed**)
+- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` + live travel-time buffer editor (`PATCH /preferences`) on `LiveTokenPage`
+- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables) + `qrcode` + `socket.io` + deterministic `predictionService` (IQR outlier filtering, median blend, conservative windows, hysteresis, deduplicated `DELAY_ALERT`, staff delay & audited priority elevation)
+- **Tests (`tests/`):** `36/36` automated `node:test` server & Socket.IO tests passing + `15/15` SSR routes verified
+- **Next Phase:** Phase 7 — Physical return verification (staff manual override + full dual-QR hardening & device testing)
 
 ---
 
@@ -117,8 +117,8 @@ QueueLess/
 3. **Phase 3:** Backend and database *(Completed)*
 4. **Phase 4:** Customer registration and QR tokens *(Completed)*
 5. **Phase 5:** Live queue tracking *(Completed)*
-6. **Phase 6:** Smart return-time prediction *(Not Started — next)*
-7. **Phase 7:** Physical return verification *(Not Started)*
+6. **Phase 6:** Smart return-time prediction *(Completed)*
+7. **Phase 7:** Physical return verification *(Not Started — next)*
 8. **Phase 8:** Staff and admin dashboards *(Not Started)*
 9. **Phase 9:** Testing and security *(Not Started)*
 10. **Phase 10:** Deployment and final documentation *(Not Started)*

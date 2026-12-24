@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { createHealthRoutes } from './healthRoutes.js';
 import { createAuthRoutes } from './authRoutes.js';
 import { createPublicQrRoutes, createAdminQrRoutes } from './qrRoutes.js';
-import { createPublicTokenRoutes } from './tokenRoutes.js';
+import { createPublicTokenRoutes, createStaffQueueOpsRoutes } from './tokenRoutes.js';
 
 export function createApiRouter({ config, checkDb, authService, qrService, queueService }) {
   const router = Router();
@@ -16,6 +16,7 @@ export function createApiRouter({ config, checkDb, authService, qrService, queue
   }
   if (queueService) {
     router.use('/public/tokens', createPublicTokenRoutes({ queueService }));
+    router.use('/staff', createStaffQueueOpsRoutes({ queueService }));
   }
   return router;
 }

@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.6.0-alpha] — 2026-12-24
+
+### Added — Phase 6: Smart Return-Time Prediction (Complete)
+
+- Added deterministic zero-ML `server/src/services/predictionService.js` & `predictionRepository.js`: IQR + small-sample outlier filtering, weighted rolling median blend, active in-service remaining floor, conservative spread (35/65 bias), zero-counter safe handling, `< 5 min` hysteresis, and deduplicated thresholded `DELAY_ALERT` logic.
+- Wired `PATCH /api/v1/public/tokens/:trackingToken/preferences` (buffer clamping without reordering, rate-limited), `POST /api/v1/staff/services/:serviceId/delay`, and `PATCH /api/v1/staff/tokens/:publicId/priority` (mandatory `reason_category` + immutable `priority_audit_logs` + downstream recalculation + `priority:alert` broadcast).
+- Added live Travel-Time Buffer editor to `client/src/pages/customer/LiveTokenPage.jsx` and `updateTokenPreferences` in `apiClient.js`.
+- Added `tests/server/p6-prediction.test.js` (`36/36` server tests passing).
+
+---
+
 ## [0.5.0-alpha] — 2026-12-24
 
 ### Added — Phase 5: Real-Time Queue Tracking (Complete)

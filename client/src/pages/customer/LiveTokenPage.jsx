@@ -5,6 +5,7 @@ import {
   Bell,
   Check,
   Copy,
+  Navigation,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -25,6 +26,7 @@ import { formatIsoTimeLocal, cn } from '../../utils/formatters';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 const VERIFIABLE_STATUSES = new Set(['WAITING', 'NOTIFIED', 'DELAYED', 'ABSENT', 'REQUEUED']);
+const BUFFER_OPTIONS = [0, 5, 10, 15, 20, 30];
 
 export function LiveTokenPage() {
   const { trackingToken } = useParams();
@@ -36,6 +38,7 @@ export function LiveTokenPage() {
 
   const [showArrivalScanner, setShowArrivalScanner] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [savingBuffer, setSavingBuffer] = useState(false);
   const [verifyFeedback, setVerifyFeedback] = useState(null); // { kind: 'success'|'error', message }
 
   useDocumentTitle(token ? `Token ${token.token_code}` : 'Your Digital Token');
@@ -118,6 +121,30 @@ export function LiveTokenPage() {
       });
     } finally {
       setVerifying(false);
+    }
+  }
+
+  async function handleBufferUpdate(minutes) {
+    if (savingBuffer || !token || minutes === token.travel_time_buffer_minutes) return;
+    setSavingBuffer(true);
+    setVerifyFeedback(null);
+    try {
+      const res = await apiClient.updateTokenPreferences(trackingToken, minutes);
+      setToken(res.data);
+      setVerifyFeedback({
+        kind: 'success',
+        message:
+          minutes === 0
+            ? 'Travel-time buffer cleared. Your queue position was not changed.'
+            : `Travel-time buffer updated to ${minutes} minutes. Your queue position was not changed.`,
+      });
+    } catch (err) {
+      setVerifyFeedback({
+        kind: 'error',
+        message: err.message || 'Could not update your travel-time buffer.',
+      });
+    } finally {
+      setSavingBuffer(false);
     }
   }
 
@@ -263,6 +290,41 @@ export function LiveTokenPage() {
                 ) : (
                   <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
                     {token.prediction_note}
+                  </div>
+                )}
+
+                {canVerifyArrival && (
+                  <div className="mt-4 rounded-xl border border-line bg-canvas/70 p-4">
+                    <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900">
+                      <Navigation className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                      Travel-time buffer
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-600">
+                      Adjusts only when we remind you to head back — never your place in line.
+                    </p>
+                    <div
+                      className="mt-2.5 flex flex-wrap gap-2"
+                      role="group"
+                      aria-label="Update travel-time buffer"
+                    >
+                      {BUFFER_OPTIONS.map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          disabled={savingBuffer}
+                          onClick={() => handleBufferUpdate(mins)}
+                          aria-pressed={token.travel_time_buffer_minutes === mins}
+                          className={cn(
+                            'min-h-10 rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-medium tabular-nums cursor-pointer transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                            token.travel_time_buffer_minutes === mins
+                              ? 'border-brand-600 bg-brand-600 text-white'
+                              : 'border-line bg-surface text-ink-700 hover:bg-surface-muted',
+                          )}
+                        >
+                          {mins === 0 ? 'Nearby' : `${mins} min`}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 

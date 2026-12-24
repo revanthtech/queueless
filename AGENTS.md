@@ -9,7 +9,7 @@
 - **Project Name:** QueueLess
 - **Product Vision:** A smart QR-based queue management and return-time prediction platform that helps customers avoid unnecessary physical waiting at hospitals, clinics, salons, diagnostic centres, and service centres.
 - **Core Concept:** `SCAN → GET TOKEN → LEAVE → TRACK → RETURN → VERIFY → GET SERVED`
-- **Current Phase:** Phase 5 — Live queue tracking (Completed; ready for Phase 6 — Smart return-time prediction).
+- **Current Phase:** Phase 6 — Smart return-time prediction (Completed; ready for Phase 7 — Physical return verification end-to-end & manual staff override).
 - **Non-Negotiable Domain Rule:** **Never promise exact waiting times.** Always present **estimated return windows** (e.g., *"Estimated return window: 11:20 AM – 11:35 AM"*), clearly framed as estimates that may shift with live queue conditions.
 
 ---
@@ -61,7 +61,7 @@ QueueLess/
 │   └── HANDOFF.md
 ├── client/          # React + JavaScript + Vite + Tailwind CSS v4 + html5-qrcode + socket.io-client (Phase 5 complete)
 ├── server/          # Node.js + Express.js + node:sqlite + qrcode + socket.io (Phase 5 complete)
-└── tests/           # Automated server tests (node:test, Phase 5: 30/30 passing)
+└── tests/           # Automated server tests (node:test, Phase 6: 36/36 passing)
 ```
 
 ---

@@ -2,8 +2,24 @@ import crypto from 'node:crypto';
 import { AppError } from '../utils/AppError.js';
 import { runInTransaction } from '../db/client.js';
 import { computeInitialReturnWindow, formatServiceDate } from '../utils/returnWindow.js';
+import {
+  isDurationSampleOutlier,
+  estimateServiceDuration,
+  computeDynamicReturnWindow,
+  shouldUpdateWindow,
+  formatDelayShiftMessage,
+  shouldEmitDelayAlert,
+} from './predictionService.js';
 
 const VERIFIABLE_STATUSES = new Set(['WAITING', 'NOTIFIED', 'DELAYED', 'ABSENT', 'REQUEUED']);
+const VALID_PRIORITIES = new Set(['NORMAL', 'PRIORITY', 'EMERGENCY']);
+const VALID_PRIORITY_REASONS = new Set([
+  'MEDICAL_EMERGENCY',
+  'ACCESSIBILITY',
+  'ELDERLY',
+  'STAFF_CORRECTION',
+  'URGENT_FOLLOWUP',
+]);
 
 function validateTrackingTokenFormat(raw) {
   if (typeof raw !== 'string') return '';
@@ -41,6 +57,7 @@ export function createQueueService({
   qrService,
   serviceRepo,
   tokenRepo,
+  predictionRepo = null,
   realtimeEmitter = null,
   nowFn = () => new Date(),
 }) {
@@ -165,15 +182,37 @@ export function createQueueService({
         const publicId = `tok_${crypto.randomUUID()}`;
         const trackingToken = `trk_${crypto.randomBytes(24).toString('base64url')}`;
 
-        const prediction = computeInitialReturnWindow({
-          now,
-          tokensAhead,
-          activeCounters,
-          defaultServiceMinutes: service.default_service_minutes,
-          currentDelayMinutes: service.current_delay_minutes,
-          travelTimeBufferMinutes: safeBuffer,
-          settings,
-        });
+        const prediction = predictionRepo
+          ? (() => {
+              const samples = predictionRepo.getRecentSamples(service.id, settings.rolling_sample_size ?? 20);
+              const est = estimateServiceDuration({
+                samples,
+                defaultServiceMinutes: service.default_service_minutes,
+              });
+              const inServiceTokens = predictionRepo.listInServiceTokens(service.id, serviceDate);
+              return computeDynamicReturnWindow({
+                now,
+                tokensAhead,
+                activeCounters,
+                serviceAcceptingTokens: service.is_accepting_tokens === 1,
+                inServiceTokens,
+                effectiveDurationMinutes: est.effectiveMinutes,
+                durationStdDevMinutes: est.stdDevMinutes,
+                sampleCount: est.sampleCount,
+                currentDelayMinutes: service.current_delay_minutes,
+                travelTimeBufferMinutes: safeBuffer,
+                settings,
+              });
+            })()
+          : computeInitialReturnWindow({
+              now,
+              tokensAhead,
+              activeCounters,
+              defaultServiceMinutes: service.default_service_minutes,
+              currentDelayMinutes: service.current_delay_minutes,
+              travelTimeBufferMinutes: safeBuffer,
+              settings,
+            });
 
         const tokenId = tokenRepo.insertToken({
           publicId,
@@ -347,6 +386,380 @@ export function createQueueService({
         arrival_verified_at: updated.arrival_verified_at,
         already_verified: false,
         message: 'Your arrival is verified. Please stay nearby; staff will call you when ready.',
+      };
+    },
+
+    /**
+     * Recalculates estimated return windows for every active waiting token in a service.
+     * MUST be called inside an open transaction; returns emitted updates to dispatch AFTER commit.
+     */
+    _recalculateInTransaction({ serviceId, serviceDate, triggerReason, delayReason = null }) {
+      if (!predictionRepo) return [];
+      const service = serviceRepo.findWithScopeById(serviceId);
+      if (!service) return [];
+
+      const settings = serviceRepo.getEffectiveSettings(service.establishment_id, serviceId);
+      const samples = predictionRepo.getRecentSamples(serviceId, settings.rolling_sample_size ?? 20);
+      const est = estimateServiceDuration({
+        samples,
+        defaultServiceMinutes: service.default_service_minutes,
+      });
+      const activeCounters = serviceRepo.countActiveCounters(serviceId);
+      const inServiceTokens = predictionRepo.listInServiceTokens(serviceId, serviceDate);
+      const waitingTokens = predictionRepo.listWaitingTokens(serviceId, serviceDate);
+      const now = nowFn();
+      const nowIso = now.toISOString();
+      const delayThreshold = settings.delay_alert_threshold_minutes ?? 10;
+
+      const emitList = [];
+      for (let idx = 0; idx < waitingTokens.length; idx += 1) {
+        const tok = waitingTokens[idx];
+        const prediction = computeDynamicReturnWindow({
+          now,
+          tokensAhead: idx,
+          activeCounters,
+          serviceAcceptingTokens: service.is_accepting_tokens === 1,
+          inServiceTokens,
+          effectiveDurationMinutes: est.effectiveMinutes,
+          durationStdDevMinutes: est.stdDevMinutes,
+          sampleCount: est.sampleCount,
+          currentDelayMinutes: service.current_delay_minutes,
+          travelTimeBufferMinutes: tok.travel_time_buffer_minutes,
+          settings,
+        });
+
+        const changed = shouldUpdateWindow({
+          previousStartIso: tok.estimated_return_window_start,
+          previousEndIso: tok.estimated_return_window_end,
+          nextStartIso: prediction.estimatedReturnWindowStart,
+          nextEndIso: prediction.estimatedReturnWindowEnd,
+          minShiftMinutes: 5,
+        });
+
+        if (!changed) continue;
+
+        predictionRepo.updateTokenPrediction({
+          tokenId: tok.id,
+          windowStart: prediction.estimatedReturnWindowStart,
+          windowEnd: prediction.estimatedReturnWindowEnd,
+          promptAt: prediction.recommendedReturnPromptAt,
+          now: nowIso,
+        });
+
+        let delayAlert = null;
+        const candidateMsg = formatDelayShiftMessage({
+          windowStartIso: prediction.estimatedReturnWindowStart,
+          windowEndIso: prediction.estimatedReturnWindowEnd,
+          delayReason: delayReason ?? service.delay_reason,
+        });
+        const latestAlert = predictionRepo.findLatestDelayAlert(tok.id);
+        if (
+          shouldEmitDelayAlert({
+            previousStartIso: tok.estimated_return_window_start,
+            nextStartIso: prediction.estimatedReturnWindowStart,
+            thresholdMinutes: delayThreshold,
+            latestAlertMessage: latestAlert?.message || null,
+            candidateMessage: candidateMsg,
+          })
+        ) {
+          tokenRepo.insertNotification({
+            tokenId: tok.id,
+            type: 'DELAY_ALERT',
+            title: 'Estimated return window updated',
+            message: candidateMsg,
+            now: nowIso,
+          });
+          delayAlert = {
+            notification_type: 'DELAY_ALERT',
+            title: 'Estimated return window updated',
+            message: candidateMsg,
+            created_at: nowIso,
+          };
+        }
+
+        emitList.push({
+          trackingToken: tok.tracking_token,
+          action: triggerReason,
+          notification: delayAlert,
+        });
+      }
+
+      return emitList;
+    },
+
+    /**
+     * Records a completed token's duration sample (flagging outliers safely) and recalculates queue windows.
+     */
+    recordCompletionSample({ serviceId, serviceDate, tokenId, startedAtIso, completedAtIso }) {
+      if (!predictionRepo) return [];
+      const startedMs = new Date(startedAtIso).getTime();
+      const completedMs = new Date(completedAtIso).getTime();
+      if (Number.isNaN(startedMs) || Number.isNaN(completedMs) || completedMs <= startedMs) {
+        return [];
+      }
+
+      const service = serviceRepo.findWithScopeById(serviceId);
+      if (!service) return [];
+      const durationSeconds = Math.round((completedMs - startedMs) / 1000);
+      const nowIso = nowFn().toISOString();
+
+      const emitList = runInTransaction(db, () => {
+        const recent = predictionRepo.getRecentSamples(serviceId, 30);
+        const existingValid = recent.filter((s) => s.is_outlier !== 1).map((s) => s.duration_seconds);
+        const isOutlier = isDurationSampleOutlier(
+          durationSeconds,
+          existingValid,
+          service.default_service_minutes,
+        );
+
+        predictionRepo.recordDurationSample({
+          serviceId,
+          tokenId,
+          durationSeconds,
+          isOutlier,
+          recordedAt: nowIso,
+        });
+
+        return this._recalculateInTransaction({
+          serviceId,
+          serviceDate,
+          triggerReason: 'PREDICTION_UPDATED',
+        });
+      });
+
+      if (realtimeEmitter) {
+        for (const evt of emitList) {
+          realtimeEmitter.emitTokenMutation(evt);
+        }
+      }
+      return emitList;
+    },
+
+    /**
+     * Customer-configurable travel-time buffer update.
+     * NEVER alters queue_order_key, priority_level, or tokens_ahead.
+     */
+    updateCustomerPreferences({ rawTrackingToken, travelTimeBufferMinutes }) {
+      if (!predictionRepo) {
+        throw new AppError(500, 'FEATURE_UNAVAILABLE', 'Preferences service is not configured.');
+      }
+      const trackingToken = validateTrackingTokenFormat(rawTrackingToken);
+      if (!trackingToken) {
+        throw new AppError(400, 'INVALID_TRACKING_TOKEN', 'Tracking link format is not valid.');
+      }
+
+      const parsed = Number(travelTimeBufferMinutes);
+      if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'travel_time_buffer_minutes must be a whole number.');
+      }
+
+      const row = tokenRepo.findByTrackingToken(trackingToken);
+      if (!row) {
+        throw new AppError(404, 'TOKEN_NOT_FOUND', 'We could not find a token matching this link.');
+      }
+      if (!['WAITING', 'NOTIFIED', 'ARRIVED_VERIFIED', 'DELAYED', 'REQUEUED'].includes(row.status)) {
+        throw new AppError(
+          409,
+          'INVALID_STATUS_TRANSITION',
+          'Travel buffer cannot be changed for a closed or active-service token.',
+        );
+      }
+
+      const settings = serviceRepo.getEffectiveSettings(row.establishment_id, row.service_id);
+      const maxBuffer = settings.max_travel_buffer_minutes ?? 60;
+      const safeBuffer = Math.max(0, Math.min(maxBuffer, parsed));
+
+      const promptAt = row.estimated_return_window_start
+        ? new Date(new Date(row.estimated_return_window_start).getTime() - safeBuffer * 60 * 1000).toISOString()
+        : null;
+      const nowIso = nowFn().toISOString();
+
+      const updated = runInTransaction(db, () => {
+        predictionRepo.updateTokenTravelBuffer({
+          tokenId: row.id,
+          bufferMinutes: safeBuffer,
+          promptAt,
+          now: nowIso,
+        });
+        return tokenRepo.findByTrackingToken(trackingToken);
+      });
+
+      if (realtimeEmitter) {
+        realtimeEmitter.emitTokenMutation({
+          trackingToken: updated.tracking_token,
+          action: 'PREFERENCES_UPDATED',
+        });
+      }
+
+      return buildCustomerTokenDto(updated);
+    },
+
+    /**
+     * Staff/Admin operational delay override. Updates service delay, recalculates windows,
+     * emits thresholded DELAY_ALERT notifications without duplicates, and broadcasts post-commit.
+     */
+    applyServiceDelay({ serviceId, establishmentId, delayMinutes, delayReason = null }) {
+      if (!predictionRepo) {
+        throw new AppError(500, 'FEATURE_UNAVAILABLE', 'Prediction service is not configured.');
+      }
+      const parsedServiceId = Number(serviceId);
+      if (!Number.isInteger(parsedServiceId) || parsedServiceId <= 0) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Valid serviceId is required.');
+      }
+      const parsedDelay = Number(delayMinutes);
+      if (!Number.isInteger(parsedDelay) || parsedDelay < 0 || parsedDelay > 240) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'delay_minutes must be an integer between 0 and 240.');
+      }
+
+      const service = serviceRepo.findWithScopeById(parsedServiceId);
+      if (!service || service.is_active !== 1) {
+        throw new AppError(404, 'SERVICE_NOT_FOUND', 'Service could not be found.');
+      }
+      if (service.establishment_id !== establishmentId) {
+        throw new AppError(
+          403,
+          'ESTABLISHMENT_SCOPE_DENIED',
+          'Access is restricted to your assigned establishment.',
+        );
+      }
+
+      const cleanReason =
+        typeof delayReason === 'string' && delayReason.trim()
+          ? delayReason.trim().slice(0, 140)
+          : null;
+      const now = nowFn();
+      const nowIso = now.toISOString();
+      const serviceDate = formatServiceDate(now, service.timezone);
+
+      const emitList = runInTransaction(db, () => {
+        predictionRepo.setServiceDelay({
+          serviceId: service.id,
+          delayMinutes: parsedDelay,
+          delayReason: parsedDelay === 0 ? null : cleanReason,
+          now: nowIso,
+        });
+        return this._recalculateInTransaction({
+          serviceId: service.id,
+          serviceDate,
+          triggerReason: 'DELAY_UPDATED',
+          delayReason: parsedDelay === 0 ? null : cleanReason,
+        });
+      });
+
+      if (realtimeEmitter) {
+        for (const evt of emitList) {
+          realtimeEmitter.emitTokenMutation(evt);
+        }
+      }
+
+      return {
+        service_id: service.id,
+        current_delay_minutes: parsedDelay,
+        delay_reason: parsedDelay === 0 ? null : cleanReason,
+        updated_tokens: emitList.length,
+        alerts_sent: emitList.filter((e) => Boolean(e.notification)).length,
+      };
+    },
+
+    /**
+     * Staff/Admin controlled priority/emergency elevation with mandatory reason & immutable audit log.
+     * Recalculates downstream estimated return windows immediately.
+     */
+    updateTokenPriority({ publicId, establishmentId, newPriority, reasonCategory, reasonNote = null, actor }) {
+      if (!predictionRepo) {
+        throw new AppError(500, 'FEATURE_UNAVAILABLE', 'Prediction service is not configured.');
+      }
+      if (!VALID_PRIORITIES.has(newPriority)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'priority_level must be NORMAL, PRIORITY, or EMERGENCY.');
+      }
+      if (!VALID_PRIORITY_REASONS.has(reasonCategory)) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'A valid reason_category is required (MEDICAL_EMERGENCY, ACCESSIBILITY, ELDERLY, STAFF_CORRECTION, URGENT_FOLLOWUP).',
+        );
+      }
+
+      const token = predictionRepo.findTokenScopedByPublicId(publicId, establishmentId);
+      if (!token) {
+        throw new AppError(404, 'TOKEN_NOT_FOUND', 'Token not found in your establishment.');
+      }
+      if (!['WAITING', 'NOTIFIED', 'ARRIVED_VERIFIED', 'DELAYED', 'REQUEUED'].includes(token.status)) {
+        throw new AppError(
+          409,
+          'INVALID_STATUS_TRANSITION',
+          'Priority can only be updated while a token is waiting in queue.',
+        );
+      }
+
+      const cleanNote = typeof reasonNote === 'string' && reasonNote.trim() ? reasonNote.trim().slice(0, 200) : null;
+      const nowIso = nowFn().toISOString();
+
+      const { emitList, previousPriority } = runInTransaction(db, () => {
+        const prev = token.priority_level;
+        predictionRepo.updateTokenPriority({
+          tokenId: token.id,
+          priorityLevel: newPriority,
+          now: nowIso,
+        });
+        predictionRepo.insertPriorityAudit({
+          tokenId: token.id,
+          previousPriority: prev,
+          newPriority,
+          reasonCategory,
+          reasonNote: cleanNote,
+          changedByUserId: actor.id,
+          now: nowIso,
+        });
+        tokenRepo.insertHistory({
+          tokenId: token.id,
+          fromStatus: token.status,
+          toStatus: token.status,
+          actorType: actor.role,
+          actorUserId: actor.id,
+          reason: `Priority ${prev} -> ${newPriority} (${reasonCategory})`,
+          metadata: cleanNote ? { note: cleanNote } : null,
+          now: nowIso,
+        });
+        const updates = this._recalculateInTransaction({
+          serviceId: token.service_id,
+          serviceDate: token.service_date,
+          triggerReason: 'PRIORITY_UPDATED',
+        });
+        return { emitList: updates, previousPriority: prev };
+      });
+
+      if (realtimeEmitter) {
+        // Ensure the elevated token itself broadcasts even if window diff was < 5 min
+        if (!emitList.some((e) => e.trackingToken === token.tracking_token)) {
+          realtimeEmitter.emitTokenMutation({
+            trackingToken: token.tracking_token,
+            action: 'PRIORITY_UPDATED',
+          });
+        }
+        for (const evt of emitList) {
+          realtimeEmitter.emitTokenMutation(evt);
+        }
+        if (typeof realtimeEmitter.emitPriorityAlert === 'function') {
+          realtimeEmitter.emitPriorityAlert({
+            establishmentId: token.establishment_id,
+            serviceId: token.service_id,
+            tokenCode: token.token_code,
+            previousPriority,
+            newPriority,
+            reasonCategory,
+            changedBy: actor.full_name,
+          });
+        }
+      }
+
+      return {
+        token_code: token.token_code,
+        previous_priority: previousPriority,
+        priority_level: newPriority,
+        reason_category: reasonCategory,
+        updated_downstream_tokens: emitList.length,
+        alerts_sent: emitList.filter((e) => Boolean(e.notification)).length,
       };
     },
   };
