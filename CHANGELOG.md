@@ -8,7 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Phase 3 (Backend and database) has not started yet.
+### Added — Phase 3 Milestone P3-01: Architecture Decisions
+
+- Recorded approved backend decisions in `docs/TECHNICAL_DECISIONS.md`: `ADR-013` (`node:sqlite` `DatabaseSync`), `ADR-014` (`HttpOnly` SQLite cookie sessions + `node:crypto` `scrypt`), and `ADR-015` (single-establishment Staff/Admin scoping in v1).
+- Documented the `sessions` table (hashed tokens only) in `docs/DATABASE_DESIGN.md` and updated auth contract in `docs/API_DOCUMENTATION.md`.
+- Marked `PD-002`, `PD-003`, `UA-002`, `UA-003`, `UA-006`, and `P3-01` resolved/completed.
 
 ---
 

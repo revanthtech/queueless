@@ -28,7 +28,7 @@
   }
   ```
 - **Standard HTTP Status Codes:** `200 OK`, `201 Created`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict` (invalid state transition / duplicate), `422 Unprocessable Entity`, `429 Too Many Requests`, `500 Internal Server Error`.
-- **Auth Mechanism:** Staff/Admin endpoints require authentication (exact transport — `HttpOnly` cookie session vs JWT bearer — to be finalized before Phase 3; tracked in `KNOWN_ISSUES.md`). Customer private endpoints authenticate via opaque `tracking_token`.
+- **Auth Mechanism (`ADR-014`):** Staff/Admin endpoints authenticate via an **`HttpOnly`, `SameSite=Lax` session cookie** (`ql_session`, `Secure` in production) backed by hashed tokens in SQLite (`sessions` table). State-changing authenticated requests validate the `Origin` header against `CLIENT_ORIGIN` (CSRF protection), and login applies rate limiting. Customer private endpoints authenticate via opaque `tracking_token`.
 
 ---
 

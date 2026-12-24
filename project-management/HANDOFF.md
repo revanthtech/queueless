@@ -5,25 +5,25 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 2: Frontend foundation and UI** — **Completed & refined** (Git checkpoint created; see commit log)
-- **Next Phase:** Phase 3: Backend and database (**Not Started** — awaiting user approval on `PD-002` SQLite driver and `PD-003` auth strategy)
+- **Phase 3: Backend and database** — **In Progress** (`P3-01` completed; next: `P3-02`)
 
 ---
 
 ## 2. Last Completed Task
-- **P2-05 (Phase 2 Review & Refinement):** Implemented strict role-based navigation isolation (`navigationConfig.js`), fixed Staff verified-arrival filtering/sorting and mobile overflow (`StaffDashboardPage`, `QueueManagementPage`), upgraded mobile-first/elderly-friendly Customer UX with plain-language steps and local-only travel-buffer preview, replaced Admin perpetual spinner with honest Phase 8 analytics overview, added Establishments status filters, aligned 7-step product journey, verified build/HTTP/SSR/role-isolation checks, and prepared Phase 3 technical evaluation.
+- **P3-01:** Recorded approved Phase 3 decisions (`ADR-013`: `node:sqlite` `DatabaseSync`; `ADR-014`: `HttpOnly` SQLite cookie sessions + `node:crypto` `scrypt`; `ADR-015`: single-establishment Staff/Admin scoping in v1) across `docs/TECHNICAL_DECISIONS.md`, `docs/DATABASE_DESIGN.md` (added `sessions` table), `docs/API_DOCUMENTATION.md`, `KNOWN_ISSUES.md`, `TASK_TRACKER.md`, `DEVELOPMENT_LOG.md`, and `CHANGELOG.md`.
 
 ---
 
 ## 3. Current Task
-- None active (awaiting approval of Phase 3 technical recommendations before writing `server/` code).
+- None active — ready to start **`P3-02`** (Express server foundation, config validation, `.env.example`, `/api/v1/health`).
 
 ---
 
 ## 4. Pending Tasks
-- **Optional visual spot-check (`ENV-004`):** Re-check refined pages in browser at `390px`, `768px`, and `1280px` (`npm.cmd --prefix client run dev`).
-- **Before starting Phase 3:** Approve `PD-002` (SQLite driver for Node `v24.15.0`) and `PD-003` (auth transport & password hashing) in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-- **Phase 3–10 tasks:** See [TASK_TRACKER.md](TASK_TRACKER.md).
+- **`P3-02`:** Initialize `server/` with Express, `.env.example`, `env.js`, security headers/CORS/CSRF foundation, centralized error handler, and `/api/v1/health`.
+- **`P3-03`:** Implement `db/client.js`, `db/migrate.js` (14 tables incl. `sessions`), constraints/indexes, transaction helper, and opt-in `db/seed.js`.
+- **`P3-04`:** Implement `passwordService`, `authService`, cookie session auth (`login`/`logout`/`me`), login rate limiting, RBAC, establishment scoping, and automated `node:test` suites.
+- **Optional Phase 2 visual re-check (`ENV-004`):** Live browser spot-check at `390px`, `768px`, `1280px`.
 
 ---
 

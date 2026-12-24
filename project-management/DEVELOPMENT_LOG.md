@@ -4,6 +4,18 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 3 Milestone P3-01: Backend Architecture Decisions
+
+- **Summary:** Recorded approved Phase 3 architectural decisions before writing any `server/` code.
+- **Decisions Recorded:**
+  - `ADR-013` (`PD-002` resolved): Built-in Node.js `node:sqlite` (`DatabaseSync`) wrapped behind repository modules.
+  - `ADR-014` (`PD-003` resolved): `HttpOnly`, `SameSite=Lax` SQLite-backed cookie sessions (SHA-256 hashed tokens) + built-in `node:crypto` `scrypt` password hashing with `timingSafeEqual`, login rate limiting, session expiry, and CSRF origin checks.
+  - `ADR-015` (`UA-006` resolved): Single-establishment scoping for Staff/Admin in v1 while retaining `establishment_id` throughout the schema.
+- **Docs Updated:** `docs/TECHNICAL_DECISIONS.md`, `docs/DATABASE_DESIGN.md` (added `sessions` table §4.14), `docs/API_DOCUMENTATION.md`, `project-management/KNOWN_ISSUES.md`, `project-management/TASK_TRACKER.md`, `project-management/DEVELOPMENT_LOG.md`, `project-management/HANDOFF.md`, `CHANGELOG.md`.
+- **Verification:** Documentation diff reviewed cleanly; no application code modified in `P3-01`.
+
+---
+
 ## 2026-12-24 — Phase 2 Refinement & Completion
 
 - **Summary:** Completed engineering, UX, responsive, and interaction refinements following manual browser review of Phase 2.

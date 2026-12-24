@@ -31,6 +31,7 @@ erDiagram
     services ||--o{ daily_token_sequences : tracks
     services ||--o{ service_duration_samples : measures
     services ||--o| queue_settings : overrides
+    users ||--o{ sessions : authenticates
     users ||--o{ service_counters : operates
     users ||--o{ token_status_history : performs
     users ||--o{ priority_audit_logs : authorizes
@@ -340,6 +341,21 @@ Clean historical duration samples feeding the dynamic return-time prediction eng
 | `recorded_at` | TEXT | NOT NULL | ISO-8601 UTC |
 
 *Indexes:* `(service_id, is_outlier, recorded_at)`.
+
+### 4.14 `sessions` *(Added in Phase 3 — `ADR-014`)*
+Server-side `HttpOnly` cookie sessions for authenticated `STAFF` and `ADMIN` users. Raw session tokens are **never** stored in SQLite; only SHA-256 digests are persisted.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `id` | INTEGER | PK, AUTOINCREMENT | Internal identifier |
+| `token_hash` | TEXT | UNIQUE, NOT NULL | Hex SHA-256 hash of random 32-byte session token |
+| `user_id` | INTEGER | NOT NULL, FK → `users(id)` ON DELETE CASCADE | Authenticated Staff/Admin user |
+| `expires_at` | TEXT | NOT NULL | ISO-8601 UTC expiry timestamp |
+| `created_at` | TEXT | NOT NULL | ISO-8601 UTC creation timestamp |
+| `last_seen_at` | TEXT | NOT NULL | ISO-8601 UTC last authenticated access |
+| `user_agent` | TEXT | NULL | Optional truncated client user-agent for audit visibility |
+
+*Indexes:* `(token_hash)`, `(user_id)`, `(expires_at)`.
 
 ---
 

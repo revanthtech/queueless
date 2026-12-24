@@ -87,10 +87,31 @@ This document records approved technology choices and foundational architecture 
 - **Rationale:** Official minimal integration, fast HMR, native ESM, accessible SVG icons tree-shaken cleanly, zero unapproved UI frameworks or state managers.
 - **Consequences:** All frontend routes live under `client/src/routes/AppRoutes.jsx`; Phase 2 uses clearly marked static demo fixtures in `client/src/services/demoData.js` (zero fake API calls).
 
+## ADR-013: SQLite Driver — Built-In `node:sqlite` (`DatabaseSync`)
+- **Status:** Accepted (Phase 3 Approved Decision — resolves `PD-002`)
+- **Context:** Phase 3 needs a reliable synchronous SQLite adapter on Node.js `v24.15.0` supporting `PRAGMA foreign_keys = ON`, `WAL`, `busy_timeout`, prepared statements, and short `BEGIN IMMEDIATE` transactions without introducing native Windows build friction.
+- **Decision:** Use Node's built-in **`node:sqlite` (`DatabaseSync`)**, isolated behind `server/src/db/client.js` and repository modules under `server/src/repositories/`.
+- **Rationale:** Zero extra npm dependencies, zero `node-gyp`/C++ compilation risk on Windows, clean synchronous transaction handling, and verified availability in Node `v24.15.0` (`DatabaseSync`, `StatementSync`, `Session`, `constants`, `backup`).
+- **Trade-offs / Consequences:** Tied to Node.js `22.5+` / `24+`. Wrapping access strictly in `db/client.js` and repositories keeps a future switch to `better-sqlite3` localized if an older host runtime is ever required.
+
+## ADR-014: Staff/Admin Auth — `HttpOnly` SQLite Cookie Sessions + `node:crypto` `scrypt`
+- **Status:** Accepted (Phase 3 Approved Decision — resolves `PD-003`)
+- **Context:** Staff and Admin endpoints require strong authentication, immediate session revocation on logout/deactivation, resistance to XSS token theft, and minimal dependencies.
+- **Decision:**
+  - **Session transport:** Server-side sessions persisted in SQLite (`sessions` table storing **SHA-256 hash** of a 32-byte cryptographically random token, expiry timestamp, `user_id`, never plaintext tokens). Sent via `HttpOnly`, `SameSite=Lax` cookie (`Secure` enabled in production).
+  - **Password hashing:** Built-in `node:crypto` **`scrypt`** with per-user random 16-byte salt, explicit OWASP-aligned cost parameters (`N=16384, r=8, p=1`), and verification via `crypto.timingSafeEqual`.
+  - **Hardening:** Login rate limiting, sliding/bounded session expiry, strict `Origin` check (CSRF protection on state-changing requests), and safe generic auth error messages.
+- **Rationale:** Immediate revocation, zero third-party auth/JWT/native-addon dependencies, clean integration with both REST and future Socket.IO handshakes.
+
+## ADR-015: Single-Establishment Scoping per Staff/Admin in v1
+- **Status:** Accepted (Phase 3 Approved Decision — resolves `UA-006`)
+- **Context:** The schema retains `establishment_id` on every operational entity for long-term extensibility, while v1 needs clear authorization boundaries without unnecessary multi-tenant UI complexity.
+- **Decision:** In v1, every `STAFF` and `ADMIN` account is scoped to a single non-null `establishment_id` enforced on every protected API query/mutation and future Socket.IO room join. Retain `establishment_id` across all tables so multi-establishment support remains possible later.
+
 ## Pending Decisions (Require Approval Before Relevant Phase)
 - **PD-001:** ~~Frontend bundler/scaffolding tool (e.g., Vite) for Phase 2.~~ **Resolved by ADR-012.**
-- **PD-002:** SQLite Node.js driver (`better-sqlite3` vs `sqlite3` vs Node built-in `node:sqlite`) for Phase 3.
-- **PD-003:** Authentication mechanism (`HttpOnly` session cookies vs JWT) and password hashing library (`bcrypt`/`argon2`/Node `crypto.scrypt`) for Phase 3.
+- **PD-002:** ~~SQLite Node.js driver (`better-sqlite3` vs `sqlite3` vs Node built-in `node:sqlite`) for Phase 3.~~ **Resolved by ADR-013.**
+- **PD-003:** ~~Authentication mechanism (`HttpOnly` session cookies vs JWT) and password hashing library (`bcrypt`/`argon2`/Node `crypto.scrypt`) for Phase 3.~~ **Resolved by ADR-014.**
 - **PD-004:** QR code *generation* approach for Admin printable posters (e.g., lightweight open-source package vs client canvas/SVG) for Phase 4/8.
 - **PD-005:** Automated test runner(s) (`node:test` built-in vs additional JS testing libraries) for Phase 9.
 - **PD-006:** Hosting platform / cloud environment for Phase 10.
