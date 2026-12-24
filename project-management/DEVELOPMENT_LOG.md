@@ -4,6 +4,21 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 3 Milestone P3-03: SQLite Schema, Transactions & Repositories
+
+- **Summary:** Implemented the built-in `node:sqlite` (`DatabaseSync`) adapter, idempotent schema migrations matching all 14 domain tables (+ `schema_migrations`), short `BEGIN IMMEDIATE` transaction helper with clean rollback, parameterized repositories, live SQLite connectivity check in `/api/v1/health`, and DB integrity tests.
+- **Files Created / Updated:**
+  - `server/src/db/client.js` (`PRAGMA foreign_keys = ON`, `busy_timeout = 5000`, `journal_mode = WAL` for file DBs, `runInTransaction` with rollback safety)
+  - `server/src/db/migrate.js` (idempotent `001_initial_schema` with all tables, CHECKs, UNIQUE indexes, and foreign keys)
+  - `server/src/repositories/`: `healthRepository.js`, `establishmentRepository.js`, `userRepository.js`, `sessionRepository.js`
+  - Updated `server/src/server.js` (opens DB, runs migrations, wires live `checkDb`, closes DB on shutdown)
+  - Added `tests/server/p3-03-database.test.js`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **12/12 passed** (`1993.97ms`) — table completeness & idempotency, FK enforcement, CHECK constraints (`role`, `qr_type`), transaction commit & rollback, unique daily sequence & single establishment `queue_settings` default, session cascade deletion.
+  - `npm.cmd --prefix server run db:migrate`: Applied `001_initial_schema` cleanly on file-backed SQLite DB (temp `server/data` removed afterward).
+
+---
+
 ## 2026-12-24 — Phase 3 Milestone P3-02: Express Server Foundation & Health
 
 - **Summary:** Scaffolded `server/` with Express (`^4.21.2`, 0 vulnerabilities), zero-dependency `.env` loader & validation (`env.js`), security headers (`Permissions-Policy` preserves `camera=(self)`), strict CORS allowlist, CSRF `Origin`/`Referer` validation, structured request logger (excluding headers/cookies/bodies), centralized JSON error envelope, graceful shutdown, and `GET /api/v1/health`.

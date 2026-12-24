@@ -5,23 +5,22 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 3: Backend and database** — **In Progress** (`P3-01` & `P3-02` completed; next: `P3-03`)
+- **Phase 3: Backend and database** — **In Progress** (`P3-01`, `P3-02`, `P3-03` completed; next: `P3-04`)
 
 ---
 
 ## 2. Last Completed Task
-- **P3-02:** Initialized Express server foundation in `server/` (`express@^4.21.2`, `.env.example`, `env.js`, security headers, CORS, CSRF origin check, request logger, error handler, `GET /api/v1/health`) with `7/7` automated `node:test` checks passing and green frontend build.
+- **P3-03:** Implemented built-in `node:sqlite` (`DatabaseSync`) adapter, idempotent `001_initial_schema` migration (all 14 domain tables + `schema_migrations`), short `BEGIN IMMEDIATE` transaction helper with rollback, parameterized repositories (`health`, `establishment`, `user`, `session`), live DB health check in `server.js`, and DB integrity tests (`12/12` passing).
 
 ---
 
 ## 3. Current Task
-- None active — ready to start **`P3-03`** (SQLite `DatabaseSync` adapter, schema migrations, repositories, opt-in seed script, and DB integrity tests).
+- None active — ready to start **`P3-04`** (`passwordService`, `authService`, cookie session auth, login rate limiter, RBAC, establishment scoping, opt-in dev `db/seed.js`, and auth/RBAC tests).
 
 ---
 
 ## 4. Pending Tasks
-- **`P3-03`:** Implement `db/client.js`, `db/migrate.js` (14 tables incl. `sessions`), repositories, opt-in `db/seed.js`, plug live SQLite check into `/api/v1/health`, and write DB integrity tests.
-- **`P3-04`:** Implement `passwordService`, `authService`, cookie session auth (`login`/`logout`/`me`), login rate limiting, RBAC, establishment scoping, and automated auth/security tests.
+- **`P3-04`:** Implement `passwordService`, `authService`, cookie session auth (`POST /login`, `POST /logout`, `GET /me`), login rate limiting, RBAC (`STAFF`, `ADMIN`), single-establishment scoping middleware, opt-in `db/seed.js`, and full Phase 3 verification tests.
 - **Optional Phase 2 visual re-check (`ENV-004`):** Live browser spot-check at `390px`, `768px`, `1280px`.
 
 ---

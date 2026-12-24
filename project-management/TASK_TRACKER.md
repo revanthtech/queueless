@@ -40,7 +40,7 @@
 | --- | --- | --- | --- | --- | --- |
 | P3-01 | Confirm SQLite driver (PD-002) and auth/hashing strategy (PD-003) | Decision | Completed | Phase 1 | Approved `ADR-013` (`node:sqlite`), `ADR-014` (`HttpOnly` sessions + `scrypt`), `ADR-015` (single-establishment v1 scoping) |
 | P3-02 | Initialize Express server, config validation, `.env.example`, and `/api/v1/health` | Backend | Completed | P3-01 | `express@^4.21.2` installed (0 vulnerabilities); 7/7 `node:test` checks passed |
-| P3-03 | Implement SQLite schema initialization, PRAGMAs, and repository layer | Database | Not Started | P3-02 | Match `docs/DATABASE_DESIGN.md` |
+| P3-03 | Implement SQLite schema initialization, PRAGMAs, and repository layer | Database | Completed | P3-02 | `node:sqlite` `DatabaseSync`, 14 domain tables + `schema_migrations`, 4 repositories, live health ping, 12/12 tests passed |
 | P3-04 | Implement Staff/Admin authentication, RBAC, and establishment scoping | Security | Not Started | P3-03 | Add minimal dev seed script |
 
 ---

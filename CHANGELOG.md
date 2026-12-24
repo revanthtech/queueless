@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added — Phase 3 Milestone P3-03: SQLite Schema & Repositories
+
+- Implemented `server/src/db/client.js` (`node:sqlite` `DatabaseSync`, `WAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `BEGIN IMMEDIATE` transaction helper with rollback) and `server/src/db/migrate.js` (14 domain tables + `schema_migrations`, idempotent).
+- Added parameterized repositories: `healthRepository.js`, `establishmentRepository.js`, `userRepository.js`, `sessionRepository.js`.
+- Wired live SQLite health ping and graceful shutdown DB close in `server/src/server.js`.
+- Added automated DB integrity tests in `tests/server/p3-03-database.test.js` (12/12 server tests passing).
+
 ### Added — Phase 3 Milestone P3-02: Express Server Foundation
 
 - Scaffolded `server/` (`express@^4.21.2`, 0 vulnerabilities) with `.env.example`, startup config validation (`env.js`), security headers, strict CORS allowlist, CSRF origin check, structured request logging, centralized safe JSON error envelope, graceful shutdown, and `GET /api/v1/health`.
