@@ -4,6 +4,21 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Customer Audio Alerts Fix & 3× Two-Tone Chime Upgrade
+
+- **Summary:** Diagnosed and fixed silent/quiet customer audio alerts in `LiveTokenPage.jsx`. Replaced the ephemeral `0.08`-gain single sine beep with a persistent reusable `AudioContext` controller (`client/src/utils/turnAlerts.js`) playing a warmer, louder `E5 → A5` two-tone bell chime with subtle harmonics and `DynamicsCompressor` (`peakGain = 0.55`) — repeated **3 times** with short gaps on new `TURN_CALLED` events and **1 time** on the new Socket.IO-independent **`Test sound`** button. Added phone vibration where supported, honest `enabled`/`blocked`/`error`/`unsupported` status reporting, `sessionStorage`-backed call deduplication across `token:updated` + `notification:created` + reconnects + page refreshes, and a **"Got it — heading over"** acknowledgement button on the sticky green `"YOUR TURN NOW"` banner.
+- **Files Created / Updated:**
+  - Client: `client/src/utils/turnAlerts.js`, `client/src/pages/customer/LiveTokenPage.jsx`
+  - Tests: `tests/server/p14-audio-alerts.test.js`
+  - Docs: `CHANGELOG.md`, `docs/TESTING.md`, `project-management/DEVELOPMENT_LOG.md`, `project-management/HANDOFF.md`
+- **Tests Executed:**
+  - `npm.cmd --prefix client run build`: **Passed** (`8.93s`, `1742` modules).
+  - `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks & strict role nav isolation passed.
+  - `node --test --test-timeout=15000 tests/server/*.test.js`: **63 passed, 0 failed, 1 skipped** (`11377.31ms`).
+- **Scope Preserved:** Zero server/queue/arrival-verification/prediction/staff changes.
+
+---
+
 ## 2026-12-24 — Customer Token Tracking Redesign & Timezone Departure Guidance
 
 - **Summary:** Redesigned `/customer/track/:trackingToken` and `/customer/token/:trackingToken` (`LiveTokenPage.jsx`) to put queue status and urgent staff calls first: prominent token hero, `Ahead`/`Serving`/`Counters`, 4-step progress bar (`Issued → Verified → Called → Served`), sticky `YOUR TURN NOW — Please proceed to <counter>` alert with optional sound/browser notifications, honest offline banner, collapsible optional travel-buffer controls near the bottom, and establishment-timezone departure guidance showing `HEAD BACK NOW` instead of past times.

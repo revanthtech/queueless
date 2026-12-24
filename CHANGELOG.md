@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.12.3-alpha] — 2026-12-24
+
+### Fixed & Improved — Customer Call Audio Alerts, 3× Two-Tone Chime, Vibration & Banner Acknowledgement
+
+- **Root Cause Fixed (`client/src/utils/turnAlerts.js`, `client/src/pages/customer/LiveTokenPage.jsx`):**
+  - Replaced the ephemeral, quiet single `0.08` sine beep (which closed its `AudioContext` after 600 ms and failed when suspended asynchronously) with a **single persistent reusable `AudioContext`** controller that resumes cleanly inside user gestures, listens for `statechange` interruptions, reports honest audio status (`enabled`, `blocked`, `error`, `unsupported`), and disposes cleanly on unmount.
+  - Replaced the tone with a louder, warm, hospital/clinic/salon-friendly **two-tone bell chime** (`E5 659.25 Hz` → `A5 880 Hz` with subtle 2nd harmonics, smooth attack/release envelope, `peakGain = 0.55`, and `DynamicsCompressor` soft-limiting) — played **3 times** with short gaps (`0.38s`) on new `TURN_CALLED` events and **1 time** on `Test sound` / confirmation.
+  - Added safe phone vibration (`navigator.vibrate([220, 120, 220, 120, 320])` on calls, `[120]` on test) where supported, strictly respecting device volume controls and browser mute/autoplay rules.
+  - Added a **`Test sound`** button working independently of Socket.IO (even offline or before enabling alerts) alongside **`Enable alerts` / `Re-enable audio`**.
+  - Added persistent `sessionStorage`-backed call deduplication keyed on `${token_code}::${called_at}` across both `token:updated` and `notification:created` (`TURN_CALLED`), preventing duplicate sounds, reconnect replays, and refresh replays (while still alerting on a brand-new recall with a new `called_at`).
+  - Kept the large green **`YOUR TURN NOW`** sticky banner visible until the customer clicks **"Got it — heading over"** (persisted per call event) or the token status changes away from `CALLED`.
+- **Tests (`tests/server/p14-audio-alerts.test.js`):**
+  - Added automated unit + live Socket.IO contract tests verifying oscillator frequencies/harmonics, `peakGain = 0.55`, 3× chime timing, persistent `AudioContext` reuse/resume/disposal, blocked/unsupported error reporting, vibration fallback safety, refresh/reconnect deduplication, banner acknowledgement persistence, and identical `called_at` / `created_at` dedupe keys across `token:updated` and `TURN_CALLED`.
+
+### Verified
+
+- `npm.cmd --prefix client run build`: **Passed** (`8.93s`, `1742` modules).
+- `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks & strict role nav isolation passed.
+- `node --test --test-timeout=15000 tests/server/*.test.js`: **63 passed, 0 failed, 1 skipped** (`11377.31ms`).
+
+---
+
 ## [0.12.2-alpha] — 2026-12-24
 
 ### Changed & Added — Customer Token Tracking Redesign & Timezone-Aware Departure Guidance

@@ -15,6 +15,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -33,32 +34,17 @@ import {
   computeQueueProgress,
   getCallAlertContent,
 } from '../../utils/departureGuidance';
+import {
+  buildCallEventKey,
+  createCallAlertDeduper,
+  createTurnAudioController,
+  readAlertsPreference,
+  writeAlertsPreference,
+} from '../../utils/turnAlerts';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 const VERIFIABLE_STATUSES = new Set(['WAITING', 'NOTIFIED', 'DELAYED', 'ABSENT', 'REQUEUED']);
 const BUFFER_OPTIONS = [0, 5, 10, 15, 20, 30];
-
-function playTurnChime() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(660, ctx.currentTime);
-    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.14);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.45);
-    setTimeout(() => ctx.close().catch(() => {}), 600);
-  } catch {
-    // Ignore autoplay / audio context restrictions
-  }
-}
 
 export function LiveTokenPage() {
   const { trackingToken } = useParams();
@@ -76,10 +62,66 @@ export function LiveTokenPage() {
   const [feedback, setFeedback] = useState(null); // { kind: 'success'|'error', message }
 
   const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const [audioStatus, setAudioStatus] = useState(() => {
+    if (typeof window === 'undefined') return { state: 'idle', error: '' };
+    const hadPref = readAlertsPreference();
+    if (hadPref) {
+      return {
+        state: 'blocked',
+        error: 'Tap "Enable alerts" or "Test sound" to resume audio after refreshing.',
+      };
+    }
+    return { state: 'idle', error: '' };
+  });
+  const [testingSound, setTestingSound] = useState(false);
+  const [ackCallKey, setAckCallKey] = useState(null);
   const [notifPermission, setNotifPermission] = useState(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
   );
-  const previousStatusRef = useRef(null);
+
+  const alertsEnabledRef = useRef(false);
+  alertsEnabledRef.current = alertsEnabled;
+  const connectionStateRef = useRef('connecting');
+  const tokenRef = useRef(null);
+  tokenRef.current = token;
+  const hasInitialLoadedRef = useRef(false);
+  const deduperRef = useRef(null);
+  const audioRef = useRef(null);
+
+  if (!deduperRef.current) {
+    deduperRef.current = createCallAlertDeduper(
+      typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+    );
+  }
+
+  // Persistent reusable AudioContext lifecycle (never recreated or closed between chimes)
+  useEffect(() => {
+    const controller = createTurnAudioController({
+      onStateChange: ({ state, error: audioErr }) => {
+        setAudioStatus({ state, error: audioErr || '' });
+      },
+    });
+    audioRef.current = controller;
+
+    return () => {
+      controller.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  // Re-resume suspended AudioContext cleanly on the user's next gesture when alerts are enabled
+  useEffect(() => {
+    if (!alertsEnabled || typeof window === 'undefined') return undefined;
+    const handleGesture = () => {
+      audioRef.current?.resumeIfSuspended();
+    };
+    window.addEventListener('pointerdown', handleGesture, { passive: true });
+    window.addEventListener('keydown', handleGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleGesture);
+      window.removeEventListener('keydown', handleGesture);
+    };
+  }, [alertsEnabled]);
 
   useDocumentTitle(
     token
@@ -107,6 +149,38 @@ export function LiveTokenPage() {
     }
   }, []);
 
+  const triggerTurnAlert = useCallback(
+    ({ tokenCode, calledAt, counterLabel }) => {
+      if (!tokenCode || connectionStateRef.current === 'offline') return;
+      const callKey = buildCallEventKey({ tokenCode, calledAt });
+      if (!deduperRef.current?.shouldAlert(callKey)) {
+        return;
+      }
+
+      if (alertsEnabledRef.current) {
+        audioRef.current?.playCallAlert();
+      }
+
+      if (
+        alertsEnabledRef.current &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        try {
+          const counterText = counterLabel || 'the service desk';
+          new Notification(`YOUR TURN NOW — ${tokenCode}`, {
+            body: `Please proceed to ${counterText}.`,
+            tag: `queueless-call-${callKey}`,
+          });
+        } catch {
+          // Ignore browser notification restrictions
+        }
+      }
+    },
+    [],
+  );
+
   const fetchToken = useCallback(
     async ({ silent = false } = {}) => {
       if (!trackingToken) return;
@@ -115,8 +189,32 @@ export function LiveTokenPage() {
       setError('');
       try {
         const res = await apiClient.getCustomerToken(trackingToken);
-        syncServerClock(res.data);
-        setToken(res.data);
+        const data = res.data;
+        syncServerClock(data);
+
+        if (data?.status === 'CALLED') {
+          const callKey = buildCallEventKey({
+            tokenCode: data.token_code,
+            calledAt: data.called_at,
+          });
+          if (!hasInitialLoadedRef.current) {
+            // Do not replay sound on initial load / page refresh for an existing call
+            deduperRef.current?.markAlerted(callKey);
+          } else {
+            // On silent reconnect resync, alert only if this is a brand-new unseen call
+            triggerTurnAlert({
+              tokenCode: data.token_code,
+              calledAt: data.called_at,
+              counterLabel: data.counter_label,
+            });
+          }
+          if (deduperRef.current?.isAcknowledged(callKey)) {
+            setAckCallKey(callKey);
+          }
+        }
+
+        hasInitialLoadedRef.current = true;
+        setToken(data);
         try {
           sessionStorage.setItem('queueless_last_tracking_token', trackingToken);
         } catch {
@@ -129,10 +227,11 @@ export function LiveTokenPage() {
         setRefreshing(false);
       }
     },
-    [trackingToken, syncServerClock],
+    [trackingToken, syncServerClock, triggerTurnAlert],
   );
 
   useEffect(() => {
+    hasInitialLoadedRef.current = false;
     fetchToken();
   }, [fetchToken]);
 
@@ -141,7 +240,15 @@ export function LiveTokenPage() {
     enabled: Boolean(token && !error),
     onTokenUpdated: (updated) => {
       syncServerClock(updated);
-      setToken((prev) => (prev ? { ...prev, ...updated } : updated));
+      const merged = tokenRef.current ? { ...tokenRef.current, ...updated } : updated;
+      setToken(merged);
+      if (merged?.status === 'CALLED') {
+        triggerTurnAlert({
+          tokenCode: merged.token_code,
+          calledAt: merged.called_at,
+          counterLabel: merged.counter_label,
+        });
+      }
     },
     onSummaryUpdated: (summary) => {
       setToken((prev) =>
@@ -166,44 +273,41 @@ export function LiveTokenPage() {
           notifications: [{ id: note.id || note.event_id || Date.now(), ...note }, ...existing].slice(0, 20),
         };
       });
+      if (note?.notification_type === 'TURN_CALLED') {
+        const current = tokenRef.current;
+        triggerTurnAlert({
+          tokenCode: current?.token_code,
+          calledAt: note.created_at || current?.called_at,
+          counterLabel: current?.counter_label,
+        });
+      }
     },
     onResync: () => {
       fetchToken({ silent: true });
     },
   });
 
-  // Trigger optional sound + browser notification strictly on live transition INTO CALLED
-  useEffect(() => {
-    if (!token) return;
-    const prev = previousStatusRef.current;
-    previousStatusRef.current = token.status;
-
-    if (prev && prev !== 'CALLED' && token.status === 'CALLED' && connectionState !== 'offline') {
-      if (alertsEnabled) {
-        playTurnChime();
-      }
-      if (
-        alertsEnabled &&
-        typeof window !== 'undefined' &&
-        'Notification' in window &&
-        Notification.permission === 'granted'
-      ) {
-        try {
-          const counterText = token.counter_label || 'the service desk';
-          new Notification(`YOUR TURN NOW — ${token.token_code}`, {
-            body: `Please proceed to ${counterText}.`,
-            tag: `queueless-call-${token.token_code}`,
-          });
-        } catch {
-          // Ignore browser notification restrictions
-        }
-      }
-    }
-  }, [token, alertsEnabled, connectionState]);
+  connectionStateRef.current = connectionState;
 
   async function enableTurnAlerts() {
-    setAlertsEnabled(true);
-    playTurnChime();
+    setFeedback(null);
+    const audioResult = await audioRef.current?.enable({ playConfirmation: true });
+    if (audioResult?.ok) {
+      setAlertsEnabled(true);
+      writeAlertsPreference(true);
+    } else if (audioResult?.state === 'unsupported') {
+      // Allow visual/browser notifications even if Web Audio is unsupported
+      setAlertsEnabled(true);
+      writeAlertsPreference(true);
+    } else {
+      setAlertsEnabled(true);
+      writeAlertsPreference(true);
+      setFeedback({
+        kind: 'error',
+        message: audioResult?.error || 'Browser blocked audio. Tap "Test sound" and check device volume.',
+      });
+    }
+
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
       try {
         const perm = await Notification.requestPermission();
@@ -212,6 +316,42 @@ export function LiveTokenPage() {
         setNotifPermission('denied');
       }
     }
+  }
+
+  async function handleTestSound() {
+    if (testingSound) return;
+    setTestingSound(true);
+    setFeedback(null);
+    try {
+      const result = await audioRef.current?.testSound();
+      if (result?.ok) {
+        if (!alertsEnabled) {
+          setAlertsEnabled(true);
+          writeAlertsPreference(true);
+        }
+        setFeedback({
+          kind: 'success',
+          message: 'Test chime played — real turn calls play this louder chime 3× (respects device volume).',
+        });
+      } else {
+        setFeedback({
+          kind: 'error',
+          message: result?.error || 'Could not play sound. Check browser permissions and device mute switch.',
+        });
+      }
+    } finally {
+      setTestingSound(false);
+    }
+  }
+
+  function handleAcknowledgeCall() {
+    if (!token || token.status !== 'CALLED') return;
+    const callKey = buildCallEventKey({
+      tokenCode: token.token_code,
+      calledAt: token.called_at,
+    });
+    deduperRef.current?.acknowledge(callKey);
+    setAckCallKey(callKey);
   }
 
   async function handleArrivalScan(qrToken) {
@@ -284,6 +424,14 @@ export function LiveTokenPage() {
     : { status: 'UNAVAILABLE', label: null };
 
   const isOffline = connectionState === 'offline';
+  const currentCallKey =
+    token?.status === 'CALLED'
+      ? buildCallEventKey({ tokenCode: token.token_code, calledAt: token.called_at })
+      : null;
+  const isCallAcknowledged = Boolean(
+    currentCallKey && (ackCallKey === currentCallKey || deduperRef.current?.isAcknowledged(currentCallKey)),
+  );
+  const showCallAlertBanner = Boolean(callAlert && !(callAlert.kind === 'CALLED' && isCallAcknowledged));
 
   return (
     <DashboardLayout role="customer">
@@ -314,7 +462,7 @@ export function LiveTokenPage() {
       {!loading && !error && token && (
         <div className="mx-auto max-w-2xl space-y-4">
           {/* 1. HIGHEST PRIORITY — Sticky Staff Call Alert Banner */}
-          {callAlert && (
+          {showCallAlertBanner && (
             <div
               role={callAlert.role}
               aria-live={callAlert.ariaLive}
@@ -329,28 +477,40 @@ export function LiveTokenPage() {
                 callAlert.kind === 'MISSED' && 'border-rose-300 bg-rose-50 text-rose-950',
               )}
             >
-              <div className="flex items-start gap-3">
-                {callAlert.kind === 'CALLED' ? (
-                  <Megaphone className="h-7 w-7 shrink-0 mt-0.5" aria-hidden="true" />
-                ) : callAlert.kind === 'COMPLETED' ? (
-                  <CheckCircle2 className="h-6 w-6 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
-                ) : (
-                  <AlertCircle className="h-6 w-6 shrink-0 mt-0.5" aria-hidden="true" />
-                )}
-                <div className="min-w-0">
-                  <p className={cn('font-bold tracking-tight', callAlert.kind === 'CALLED' ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg')}>
-                    {callAlert.headline}
-                    {callAlert.kind === 'CALLED' ? ` — ${token.token_code}` : ''}
-                  </p>
-                  <p
-                    className={cn(
-                      'mt-0.5 text-sm sm:text-base font-medium',
-                      callAlert.kind === 'CALLED' || callAlert.kind === 'IN_SERVICE' ? 'text-white/95' : 'opacity-90',
-                    )}
-                  >
-                    {callAlert.message}
-                  </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  {callAlert.kind === 'CALLED' ? (
+                    <Megaphone className="h-7 w-7 shrink-0 mt-0.5" aria-hidden="true" />
+                  ) : callAlert.kind === 'COMPLETED' ? (
+                    <CheckCircle2 className="h-6 w-6 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
+                  ) : (
+                    <AlertCircle className="h-6 w-6 shrink-0 mt-0.5" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <p className={cn('font-bold tracking-tight', callAlert.kind === 'CALLED' ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg')}>
+                      {callAlert.headline}
+                      {callAlert.kind === 'CALLED' ? ` — ${token.token_code}` : ''}
+                    </p>
+                    <p
+                      className={cn(
+                        'mt-0.5 text-sm sm:text-base font-medium',
+                        callAlert.kind === 'CALLED' || callAlert.kind === 'IN_SERVICE' ? 'text-white/95' : 'opacity-90',
+                      )}
+                    >
+                      {callAlert.message}
+                    </p>
+                  </div>
                 </div>
+                {callAlert.kind === 'CALLED' && (
+                  <button
+                    type="button"
+                    onClick={handleAcknowledgeCall}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-800 shadow-sm hover:bg-emerald-50 cursor-pointer shrink-0"
+                  >
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    Got it — heading over
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -493,6 +653,15 @@ export function LiveTokenPage() {
             )}
 
             {/* Primary Action: Scan Arrival QR or Verified Confirmation */}
+            {token.status === 'CALLED' && isCallAcknowledged && (
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-950">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <span>
+                  Called to <strong>{token.counter_label || 'the service desk'}</strong> (acknowledged).
+                </span>
+              </div>
+            )}
+
             {token.status === 'ARRIVED_VERIFIED' && (
               <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-950">
                 <ShieldCheck className="h-5 w-5 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
@@ -517,26 +686,61 @@ export function LiveTokenPage() {
               </Button>
             )}
 
-            {/* Optional Browser Notification & Sound Toggle */}
+            {/* Optional Audio, Vibration & Browser Notification Controls */}
             {isActiveQueue && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line text-xs text-ink-600">
-                <span className="inline-flex items-center gap-1.5">
-                  {alertsEnabled ? (
-                    <BellRing className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                  ) : (
-                    <Volume2 className="h-4 w-4 text-ink-500" aria-hidden="true" />
-                  )}
-                  {alertsEnabled
-                    ? notifPermission === 'granted'
-                      ? 'Sound & browser turn alerts enabled (while online)'
-                      : 'Sound alert enabled (keep this tab open)'
-                    : 'Get a sound & alert when staff calls your turn'}
-                </span>
-                {!alertsEnabled && (
-                  <Button size="sm" variant="subtle" onClick={enableTurnAlerts}>
-                    Enable alerts
-                  </Button>
-                )}
+              <div className="space-y-2.5 pt-3 border-t border-line text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 font-medium',
+                      audioStatus.state === 'enabled' && alertsEnabled && 'text-emerald-800',
+                      audioStatus.state === 'blocked' && 'text-amber-800',
+                      audioStatus.state === 'error' && 'text-rose-800',
+                      (audioStatus.state === 'idle' || audioStatus.state === 'unsupported') && 'text-ink-600',
+                    )}
+                    role="status"
+                  >
+                    {audioStatus.state === 'enabled' && alertsEnabled ? (
+                      <BellRing className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                    ) : audioStatus.state === 'blocked' || audioStatus.state === 'error' || audioStatus.state === 'unsupported' ? (
+                      <VolumeX className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Volume2 className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
+                    )}
+                    {audioStatus.state === 'enabled' && alertsEnabled
+                      ? notifPermission === 'granted'
+                        ? 'Sound (3× chime), vibration & notifications ON'
+                        : 'Sound (3× chime) & vibration ON (keep tab open)'
+                      : audioStatus.state === 'blocked'
+                        ? audioStatus.error || 'Audio paused — tap Test sound to enable'
+                        : audioStatus.state === 'error'
+                          ? audioStatus.error || 'Audio playback error'
+                          : audioStatus.state === 'unsupported'
+                            ? 'Audio not supported in this browser (visual alert active)'
+                            : 'Get a 3× two-tone chime & vibration when called'}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={handleTestSound}
+                      disabled={testingSound}
+                    >
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {testingSound ? 'Playing…' : 'Test sound'}
+                    </Button>
+                    {(!alertsEnabled || audioStatus.state === 'blocked' || audioStatus.state === 'error') && (
+                      <Button size="sm" variant="subtle" onClick={enableTurnAlerts}>
+                        {audioStatus.state === 'blocked' || audioStatus.state === 'error'
+                          ? 'Re-enable audio'
+                          : 'Enable alerts'}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[11px] text-ink-500">
+                  Respects your device volume and silent switch. Calls alert once per call while online.
+                </p>
               </div>
             )}
           </Card>

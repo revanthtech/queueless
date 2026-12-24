@@ -10,7 +10,8 @@
 ---
 
 ## 2. Last Completed Task
-- Redesigned customer token tracking (`LiveTokenPage.jsx`, `departureGuidance.js`, `formatters.js`, `tokenRepository.js`, `predictionService.js`, `queueService.js`) with a mobile-first queue hero, 4-step progress indicator, sticky `YOUR TURN NOW` staff-call alert (with optional chime/browser Notification opt-in and clean cancellation/completion/absent/missed handling), honest offline notice, collapsible travel-buffer preference, and establishment IANA timezone departure guidance showing `HEAD BACK NOW` instead of past times. Verified with `tests/server/p13-customer-ux.test.js`.
+- Fixed and upgraded customer call audio alerts (`client/src/utils/turnAlerts.js`, `client/src/pages/customer/LiveTokenPage.jsx`): persistent reusable `AudioContext` (resumed on user gesture + `statechange` monitoring), louder pleasant `E5 → A5` two-tone bell chime with soft harmonics and `DynamicsCompressor` (`peakGain = 0.55`), **3× chime** with `0.38s` gaps on new `TURN_CALLED` events, phone vibration where supported, independent **`Test sound`** button, honest `enabled`/`blocked`/`error`/`unsupported` status display, persistent `sessionStorage` deduplication across `token:updated` / `notification:created` / reconnects / page refreshes, and sticky green `"YOUR TURN NOW"` acknowledgement control. Verified with `tests/server/p14-audio-alerts.test.js` (**63 passed, 0 failed, 1 skipped**).
+- Previous: Redesigned customer token tracking (`LiveTokenPage.jsx`, `departureGuidance.js`, `formatters.js`, `tokenRepository.js`, `predictionService.js`, `queueService.js`).
 - Previous: Enforced strict arrival-verification rule before `Call` / `Call Next` (`409 ARRIVAL_VERIFICATION_REQUIRED` for unverified tokens, `404 QUEUE_EMPTY` when empty, verified priority & emergency order preserved, audited manual override unchanged).
 - Previous (`P12-01`–`P12-03`):
   - Verified live Render `/api/v1/health` (`200`, Turso `connected`), auth `401` guards, CSRF `403` mismatch rejection, API `404` JSON isolation, and Socket.IO polling + `wss://` unauthenticated room denials.
@@ -41,17 +42,16 @@
 ---
 
 ## 6. Files Changed (Latest)
-- Server: `server/src/repositories/tokenRepository.js`, `server/src/services/predictionService.js`, `server/src/services/queueService.js`
-- Client: `client/src/utils/formatters.js`, `client/src/utils/departureGuidance.js`, `client/src/pages/customer/LiveTokenPage.jsx`
-- Tests: `tests/server/p13-customer-ux.test.js`
+- Client: `client/src/utils/turnAlerts.js`, `client/src/pages/customer/LiveTokenPage.jsx`
+- Tests: `tests/server/p14-audio-alerts.test.js`
 - Docs: `CHANGELOG.md`, `docs/TESTING.md`, `project-management/{DEVELOPMENT_LOG,HANDOFF}.md`
 
 ---
 
 ## 7. Tests Performed
-- `npm.cmd --prefix client run build` — **Passed** (`8.34s`, `1741` modules).
+- `npm.cmd --prefix client run build` — **Passed** (`8.93s`, `1742` modules).
 - `node tests/client/ssr-smoke.mjs` — **18/18 routes rendered**, zero demo-banner leaks, strict role nav isolation passed.
-- `node --test --test-timeout=15000 tests/server/*.test.js` — **58 passed, 0 failed, 1 skipped** (`11120.17ms`), including `tests/server/p13-customer-ux.test.js` (past/exact departure times, timezone rollovers, `formatDelayShiftMessage`, UX helpers, live `CALLED`/`TURN_CALLED`, call cancellation, `IN_SERVICE → COMPLETED`, offline disconnect/reconnect + REST resync).
+- `node --test --test-timeout=15000 tests/server/*.test.js` — **63 passed, 0 failed, 1 skipped** (`11377.31ms`), including `tests/server/p14-audio-alerts.test.js` (chime synthesis/loudness/3× gaps, persistent `AudioContext` reuse/resume/disposal, blocked/unsupported handling, vibration safety, refresh/reconnect dedupe & ack persistence, and live `called_at`/`created_at` parity).
 
 ---
 
