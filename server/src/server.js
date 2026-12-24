@@ -7,8 +7,10 @@ import { createUserRepository } from './repositories/userRepository.js';
 import { createSessionRepository } from './repositories/sessionRepository.js';
 import { createQrRepository } from './repositories/qrRepository.js';
 import { createServiceRepository } from './repositories/serviceRepository.js';
+import { createTokenRepository } from './repositories/tokenRepository.js';
 import { createAuthService } from './services/authService.js';
 import { createQrService } from './services/qrService.js';
+import { createQueueService } from './services/queueService.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
@@ -23,13 +25,16 @@ const userRepo = createUserRepository(db);
 const sessionRepo = createSessionRepository(db);
 const qrRepo = createQrRepository(db);
 const serviceRepo = createServiceRepository(db);
+const tokenRepo = createTokenRepository(db);
 const authService = createAuthService({ config, userRepo, sessionRepo });
 const qrService = createQrService({ config, db, qrRepo, serviceRepo });
+const queueService = createQueueService({ db, qrService, serviceRepo, tokenRepo });
 
 const app = createApp(config, {
   checkDb: () => healthRepo.ping(),
   authService,
   qrService,
+  queueService,
 });
 const server = http.createServer(app);
 

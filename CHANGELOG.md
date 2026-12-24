@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added — Phase 4 Milestone P4-03: Atomic Token Issuance & Arrival Verification APIs
+
+- Added `tokenRepository.js`, `queueService.js`, `tokenController.js`, and `tokenRoutes.js` (`POST /api/v1/public/tokens`, `GET /api/v1/public/tokens/:trackingToken`, `POST /api/v1/public/tokens/:trackingToken/verify-arrival`).
+- Enforced atomic daily token sequences, idempotency deduplication, `NORMAL`-only public priority, travel-buffer clamping, strict dual-QR & same-establishment validation, and idempotent arrival verification.
+- Added `tests/server/p4-03-tokens.test.js` (`26/26` server tests passing).
+
 ### Added — Phase 4 Milestone P4-02: QR Generation & Validation APIs
 
 - Added `server/src/utils/returnWindow.js`, `serviceRepository.js`, `qrRepository.js`, `qrService.js` (`qrcode` SVG/data URL rendering of opaque URLs — zero PII/numeric IDs), `qrController.js`, and `qrRoutes.js`.

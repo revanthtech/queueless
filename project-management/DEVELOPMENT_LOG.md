@@ -4,6 +4,20 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 4 Milestone P4-03: Atomic Token Issuance & Arrival Verification APIs
+
+- **Summary:** Implemented atomic daily token numbering (`BEGIN IMMEDIATE` + `daily_token_sequences`), idempotent duplicate prevention (`idempotency_key`), private opaque `tracking_token` lookup, and strict server-side second-QR arrival verification (`POST /api/v1/public/tokens/:trackingToken/verify-arrival`).
+- **Files Created / Updated:**
+  - `server/src/repositories/tokenRepository.js`
+  - `server/src/services/queueService.js` (always forces `NORMAL` priority, clamps travel buffer, rejects cross-establishment/wrong-type/paused/expired/revoked/terminal cases, idempotent arrival re-scan)
+  - `server/src/controllers/tokenController.js`, `server/src/routes/tokenRoutes.js` (rate-limited)
+  - Wired into `server/src/routes/index.js`, `server/src/app.js`, `server/src/server.js`
+  - Added `tests/server/p4-03-tokens.test.js`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **26/26 passed** (`2772.18ms`) — priority spoofing ignored, buffer clamp, idempotency deduplication, 15 unique atomic tokens, wrong-QR/cross-establishment/paused/expired/terminal rejection, full URL arrival scan, and idempotent re-scan with zero duplicate history rows.
+
+---
+
 ## 2026-12-24 — Phase 4 Milestone P4-02: QR Validation, Generation & Admin Lifecycle APIs
 
 - **Summary:** Implemented opaque QR code generation (`qrcode` SVG + PNG data URL), shared server-side QR validator enforcing separation between `REGISTRATION` and `ARRIVAL_VERIFICATION`, public registration QR service listing (estimated wait ranges only), and Admin QR CRUD/rotate/revoke endpoints scoped to the Admin's establishment.
