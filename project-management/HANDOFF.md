@@ -5,50 +5,57 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 1: Project foundation and documentation** — **Completed**
-- **Next Phase:** Phase 2: Frontend foundation and UI (**Not Started** — awaiting user confirmation & PD-001 decision)
+- **Phase 2: Frontend foundation and UI** — **Completed & refined** (Git checkpoint created; see commit log)
+- **Next Phase:** Phase 3: Backend and database (**Not Started** — awaiting user approval on `PD-002` SQLite driver and `PD-003` auth strategy)
 
 ---
 
 ## 2. Last Completed Task
-- **P1-01 through P1-10:** Established complete permanent project structure, IDE-agnostic `AGENTS.md`, root files (`README.md`, `CHANGELOG.md`, `.gitignore`), all 10 `docs/*.md` documentation files, all 5 `project-management/*.md` files, and empty planned directories (`client/`, `server/`, `tests/`, `docs/screenshots/`). Verified directory tree and `git status`.
+- **P2-05 (Phase 2 Review & Refinement):** Implemented strict role-based navigation isolation (`navigationConfig.js`), fixed Staff verified-arrival filtering/sorting and mobile overflow (`StaffDashboardPage`, `QueueManagementPage`), upgraded mobile-first/elderly-friendly Customer UX with plain-language steps and local-only travel-buffer preview, replaced Admin perpetual spinner with honest Phase 8 analytics overview, added Establishments status filters, aligned 7-step product journey, verified build/HTTP/SSR/role-isolation checks, and prepared Phase 3 technical evaluation.
 
 ---
 
 ## 3. Current Task
-- None active (Phase 1 is finished and paused cleanly before Phase 2).
+- None active (awaiting approval of Phase 3 technical recommendations before writing `server/` code).
 
 ---
 
 ## 4. Pending Tasks
-- **Before starting Phase 2:** Resolve `UA-001` (`PD-001`: confirm React build tooling/bundler & router, and confirm permission to install packages inside `client/`).
-- **Phase 2 tasks (`P2-01` – `P2-04`):** Frontend foundation, reusable accessible UI primitives, range-only window display helpers, responsive mock shells.
-- **Phase 3–10 tasks:** See [TASK_TRACKER.md](TASK_TRACKER.md) for the full ordered list.
+- **Optional visual spot-check (`ENV-004`):** Re-check refined pages in browser at `390px`, `768px`, and `1280px` (`npm.cmd --prefix client run dev`).
+- **Before starting Phase 3:** Approve `PD-002` (SQLite driver for Node `v24.15.0`) and `PD-003` (auth transport & password hashing) in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+- **Phase 3–10 tasks:** See [TASK_TRACKER.md](TASK_TRACKER.md).
 
 ---
 
-## 5. Known Issues
-- No application bugs (no code exists yet).
-- Unresolved assumptions and pending decisions (`UA-001` through `UA-012`) are tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-- Empty directories (`client/`, `server/`, `tests/`, `docs/screenshots/`) will not appear in Git commits until files are placed in them (`ENV-001`).
+## 5. Known Issues & Remaining Demo Placeholders
+- **`ENV-004`:** Automated Chrome browser QA unavailable (`DevToolsActivePort` missing). Automated SSR, HTTP, build, and static checks passed; live visual/click re-check after refinement is recommended.
+- **`ENV-005`:** PowerShell execution policy blocks `npm.ps1` — use `npm.cmd`.
+- **Intentional Phase 2 demo placeholders (explicitly labeled in UI):**
+  - QR camera scanning (`html5-qrcode`) — Phases 4 & 7
+  - Saved travel-time buffer updates & Socket.IO live tracking — Phases 5 & 6
+  - Staff `Call next`, `Post delay`, counter status toggles, priority elevation — Phase 8
+  - Admin establishment CRUD & live analytics charts — Phase 8
+- Unresolved decisions (`UA-002` through `UA-012`) remain tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ---
 
-## 6. Files Changed (Created in Phase 1)
-- Root: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `.gitignore`
-- `docs/`: `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, `SYSTEM_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `API_DOCUMENTATION.md`, `UI_UX_GUIDELINES.md`, `FEATURE_SPECIFICATIONS.md`, `TECHNICAL_DECISIONS.md`, `TESTING.md`, `DEPLOYMENT.md`
-- `project-management/`: `MASTER_PLAN.md`, `TASK_TRACKER.md`, `DEVELOPMENT_LOG.md`, `KNOWN_ISSUES.md`, `HANDOFF.md`
-- Empty directories created: `client/`, `server/`, `tests/`, `docs/screenshots/`
+## 6. Files Changed (Phase 2 Refinement)
+- Added: `client/src/utils/navigationConfig.js`
+- Updated frontend: `client/src/utils/formatters.js`, `client/src/services/demoData.js`, `client/src/components/common/ReturnWindowDisplay.jsx`, `client/src/components/layout/Navbar.jsx`, `client/src/components/layout/Sidebar.jsx`, `client/src/components/layout/DashboardLayout.jsx`, `client/src/components/layout/PublicLayout.jsx`, `client/src/pages/public/LandingPage.jsx`, `client/src/pages/customer/CustomerDashboardPage.jsx`, `client/src/pages/customer/QueueTrackingPage.jsx`, `client/src/pages/customer/TokenDetailsPage.jsx`, `client/src/pages/staff/StaffDashboardPage.jsx`, `client/src/pages/staff/QueueManagementPage.jsx`, `client/src/pages/admin/AdminDashboardPage.jsx`, `client/src/pages/admin/EstablishmentManagementPage.jsx`.
+- Updated docs & tracking: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/UI_UX_GUIDELINES.md`, `docs/TESTING.md`, `project-management/TASK_TRACKER.md`, `project-management/DEVELOPMENT_LOG.md`, `project-management/KNOWN_ISSUES.md`, `project-management/HANDOFF.md`.
 
 ---
 
-## 7. Tests Performed
-- **Application tests:** None (no source code, packages, or tests exist in Phase 1).
-- **Foundation checks performed:** Verified complete directory tree, confirmed empty planned directories contain no stray files, confirmed `.gitignore` and file list are ready for initial Git commit via `git status`.
+## 7. Tests Performed (Automated — Live Chrome QA Not Run)
+- `npm.cmd --prefix client run build` — Passed (`6.69s`, `1669 modules`).
+- Vite dev server HTTP probes (`http://localhost:5174`, stopped cleanly) — HTTP `200` on all 10 routes.
+- Automated SSR verification (`verify-phase2.mjs`) — Passed `formatMinutesAsTime` checks, all 10 route renders, 14 role-based navigation isolation assertions, Staff verified-arrival priority sorting (`OPD-011` before `OPD-012`) & active grouping, and Admin spinner removal check.
+- Recursive static source audit (`32` files in `client/src`) — `0` TS files, `0` `fetch`/`axios` calls, exact/guaranteed wording only appears when describing the no-exact-promises policy.
+- **Not executed automatically:** Live Chrome console/click/responsive viewport inspection (`ENV-004`).
 
 ---
 
 ## 8. Exact Next Action
-1. Review the Phase 1 documentation and commit it to Git (e.g., `git add . && git commit -m "docs(phase-1): establish project foundation and documentation"`).
-2. Confirm pending Phase 2/3 decisions in `project-management/KNOWN_ISSUES.md` (starting with **PD-001**: frontend bundler/tooling for React + Tailwind CSS in `client/`, and optional confirmation on **UA-005**–**UA-008**).
-3. Instruct the next session to read `AGENTS.md`, `project-management/HANDOFF.md`, and `docs/UI_UX_GUIDELINES.md`, then start **P2-01 / P2-02** in Phase 2.
+1. Review the Phase 3 backend evaluation (SQLite driver & auth/hashing recommendations) and confirm choices for **`PD-002`** and **`PD-003`**.
+2. Optionally re-verify the refined Phase 2 UI in a browser at mobile/tablet/desktop widths.
+3. Begin **Phase 3 (`P3-01` / `P3-02`)** in `server/` after reading `AGENTS.md`, `docs/DATABASE_DESIGN.md`, and `docs/API_DOCUMENTATION.md`.

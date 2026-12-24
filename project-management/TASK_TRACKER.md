@@ -26,10 +26,11 @@
 
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
-| P2-01 | Confirm frontend build tooling (PD-001) with user | Decision | Not Started | Phase 1 | Approval required before installing packages |
-| P2-02 | Initialize React + JavaScript + Tailwind CSS in `client/` | Frontend | Not Started | P2-01 | Follow `docs/UI_UX_GUIDELINES.md` |
-| P2-03 | Build shared accessible UI components & window formatting utilities | Frontend | Not Started | P2-02 | Range-only copy guardrails |
-| P2-04 | Build static/mock Customer, Staff, and Admin layout shells | Frontend | Not Started | P2-03 | Capture initial screenshots in `docs/screenshots/` |
+| P2-01 | Confirm frontend build tooling (PD-001) with user | Decision | Completed | Phase 1 | Approved (`ADR-012`): Vite, React Router, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React, npm |
+| P2-02 | Initialize React + JavaScript + Tailwind CSS in `client/` | Frontend | Completed | P2-01 | Installed 84 packages (0 vulnerabilities); `npm run build` passed |
+| P2-03 | Build shared accessible UI components & window formatting utilities | Frontend | Completed | P2-02 | Range-only `ReturnWindowDisplay`, `StatusBadge`, `Navbar`, `Sidebar`, `DashboardLayout`, etc. |
+| P2-04 | Build static/mock Customer, Staff, and Admin layout shells | Frontend | Completed | P2-03 | All 9 pages + 404 route built & SSR-smoke-tested |
+| P2-05 | Phase 2 review & refinement (role-based nav, staff sorting/cards, customer accessibility, honest placeholders) | Refinement | Completed | P2-04 | Build, HTTP, SSR & 14 role-isolation assertions passed; post-refinement manual browser re-check noted (`ENV-004`) |
 
 ---
 

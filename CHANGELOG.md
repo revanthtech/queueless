@@ -8,7 +8,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Phase 2 (Frontend foundation and UI) has not started yet.
+- Phase 3 (Backend and database) has not started yet.
+
+---
+
+## [0.2.1-alpha] — 2026-12-24
+
+### Changed — Phase 2 Refinement & Completion
+
+- Implemented strict role-based navigation isolation via `client/src/utils/navigationConfig.js` across Customer, Staff, and Admin portals (`Navbar`, `Sidebar`, `DashboardLayout`) with `Escape`-key drawer close support.
+- Refined `StaffDashboardPage` to genuinely filter/sort `ARRIVED_VERIFIED` tokens (`EMERGENCY → PRIORITY → NORMAL`), separate `Currently Called / In Service`, and prevent row crowding/overflow across viewports.
+- Refined `QueueManagementPage` with mobile card list (`< md`), desktop table (`≥ md`), live token/counter search, filter counts, and honest Phase 6/8 placeholder notice banner.
+- Enhanced mobile-first & elderly-friendly Customer UX (`CustomerDashboardPage`, `QueueTrackingPage`, `TokenDetailsPage`, `ReturnWindowDisplay`): larger hero token & estimated return window, plain-language steps, expandable QR help, local-only preview travel-time buffer selector, and clear Phase 7 arrival-scan explanation.
+- Replaced Admin's perpetual loading spinner with a Phase 8 Analytics Reports overview card, added status filters to `EstablishmentManagementPage`, and updated `LandingPage` to show all 7 journey steps (`Scan → Get Token → Leave → Track → Return → Verify → Get Served`).
+- Updated `AGENTS.md`, `README.md`, `docs/UI_UX_GUIDELINES.md`, `docs/TESTING.md`, `project-management/` docs.
+
+### Verified
+
+- `npm.cmd --prefix client run build` (passed in `6.69s`), HTTP `200` on all 10 routes, SSR + 14 role-isolation assertions + staff sorting assertions passed, static audit clean (`0` TS files, `0` fake API calls).
+- Automated Chrome DevTools check remains unavailable (`ENV-004`); post-refinement manual browser re-check recommended.
+
+---
+
+## [0.2.0-alpha] — 2026-12-24
+
+### Added — Phase 2: Frontend Foundation
+
+- Initialized React (JavaScript) frontend in `client/` with Vite (`6.4.6` resolved), React Router (`react-router-dom`), Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React, and npm.
+- Added QueueLess design tokens (`@theme`) and accessibility rules (`prefers-reduced-motion`, `tabular-nums`) in `client/src/styles/index.css`.
+- Added reusable layout, common, and UI components: `Navbar`, `Sidebar`, `PublicLayout`, `DashboardLayout`, `Button`, `Card`, `CardHeader`, `StatusBadge`, `PriorityBadge`, `PageHeader`, `LoadingState`, `EmptyState`, `StatCard`, `BrandLogo`, `DemoNoticeBanner`, `ReturnWindowDisplay`.
+- Added 9 initial page foundations (+ 404 fallback) across Public, Customer, Staff, and Admin portals using clearly marked static preview data (`client/src/services/demoData.js`).
+- Recorded `ADR-012` in `docs/TECHNICAL_DECISIONS.md` and updated architecture, UI/UX, testing, and project-management documentation.
+
+### Verified
+
+- `npm.cmd --prefix client install` (0 vulnerabilities), `npm.cmd --prefix client run build` (passed), HTTP `200` checks across all routes on Vite dev server, SSR `renderToString` smoke check across all 10 routes, and static audit (0 TS files, 0 fake API calls).
+- Live Chrome visual/console/responsive verification remains pending (`ENV-004`).
 
 ---
 

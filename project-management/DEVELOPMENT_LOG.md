@@ -4,6 +4,50 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 2 Refinement & Completion
+
+- **Summary:** Completed engineering, UX, responsive, and interaction refinements following manual browser review of Phase 2.
+- **Key Refinements Implemented:**
+  - **Role-Based Navigation (`navigationConfig.js`, `Navbar.jsx`, `Sidebar.jsx`, `DashboardLayout.jsx`):** Isolated Customer, Staff, and Admin sidebars/headers so each role sees only relevant workspace navigation plus concise Public Home / Help links. Added `Escape`-key close support for mobile menu and slide-over drawer.
+  - **Staff Dashboard & Queue Management (`StaffDashboardPage.jsx`, `QueueManagementPage.jsx`):** Fixed `Next Verified Arrivals` bug (previously sliced first 4 mixed-status rows) to genuinely filter `ARRIVED_VERIFIED` tokens sorted `EMERGENCY → PRIORITY → NORMAL`, separated `Currently Called / In Service`, improved responsive wrapping on Assigned Counters, added mobile card layout below `md:` + desktop table from `md:` up, added live token/counter search + count badges on filter pills, and wired honest dismissible placeholder notices for Phase 6/8 actions (`Post delay`, `Call next`).
+  - **Customer Mobile-First & Elderly-Friendly UX (`CustomerDashboardPage.jsx`, `QueueTrackingPage.jsx`, `TokenDetailsPage.jsx`, `ReturnWindowDisplay.jsx`, `formatters.js`):** Enlarged hero token code & estimated return window, added plain-language *"What to do next"* guidance and expandable dual-QR help, upgraded primary touch targets (`min-h-11` / `min-h-12`), added a clearly labeled local-only preview travel-time buffer selector (`5–30 min · Not saved`), and added clear Phase 7 explanation panel on *I'm back — Verify Arrival*.
+  - **Admin & Public Polish (`AdminDashboardPage.jsx`, `EstablishmentManagementPage.jsx`, `LandingPage.jsx`):** Replaced Admin's perpetual loading spinner with a crisp Phase 8 Analytics Reports overview card, added working status filters + placeholder notice to Establishments, and aligned Landing Page flow to all 7 exact journey steps (`Scan → Get Token → Leave → Track → Return → Verify → Get Served`).
+- **Automated Checks Executed:**
+  - `npm.cmd --prefix client run build`: Passed (`6.69s`, `1669 modules`, `dist/assets/index-Co_SzAxI.css 39.13 kB`, `dist/assets/index-CvhJPfC5.js 359.68 kB`).
+  - HTTP probes on temporary Vite dev server (`http://localhost:5174`, stopped cleanly): HTTP `200` on all 10 routes.
+  - Automated SSR verification script: Passed `formatMinutesAsTime` checks, all 10 route renders, 14 role-based navigation isolation assertions, Staff verified-arrival priority sorting & active grouping, and Admin spinner-removal check.
+  - Static audit (`32` files in `client/src`): `0` TS files, `0` `fetch`/`axios` calls, exact/guaranteed wording appears only when describing QueueLess's no-exact-promises rule.
+- **Not Executed Automatically:** Live Chrome DevTools visual/responsive/click check (`DevToolsActivePort` absent, `ENV-004`). Post-refinement visual spot-check at `390px`/`768px`/`1280px` is recommended.
+- **Git / Phase 3:** Committed Phase 2 checkpoint (hash reported in completion summary) and prepared Phase 3 technical evaluation (SQLite driver & auth approach) without starting Phase 3 code.
+
+---
+
+## 2026-12-24 — Phase 2: Frontend Foundation
+
+- **Summary:** Initialized the React + JavaScript frontend inside `client/` using Vite, React Router, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React, and npm.
+- **Decisions Recorded:** Added `ADR-012` in `docs/TECHNICAL_DECISIONS.md` and marked `PD-001` / `UA-001` resolved.
+- **Frontend Structure Created (`client/`):**
+  - Config & entry: `package.json`, `package-lock.json`, `vite.config.js`, `index.html`, `public/favicon.svg`, `src/main.jsx`, `src/App.jsx`, `src/styles/index.css`, empty `src/assets/`
+  - Routing & hooks: `src/routes/AppRoutes.jsx`, `src/hooks/useDocumentTitle.js`
+  - Utilities & preview data: `src/utils/formatters.js`, `src/utils/statusConfig.js`, `src/services/demoData.js` (static preview fixtures only; zero API calls)
+  - Common & layout components: `BrandLogo`, `DemoNoticeBanner`, `ReturnWindowDisplay`, `Navbar`, `Sidebar`, `PublicLayout`, `DashboardLayout`
+  - UI components: `Button`, `Card` (`CardHeader`), `StatusBadge` (`PriorityBadge`), `PageHeader`, `LoadingState`, `EmptyState`, `StatCard`
+  - Pages (9 + 404): `LandingPage`, `HowItWorksPage`, `CustomerDashboardPage`, `QueueTrackingPage`, `TokenDetailsPage`, `StaffDashboardPage`, `QueueManagementPage`, `AdminDashboardPage`, `EstablishmentManagementPage`, `NotFoundPage`
+- **Tests / Verifications Actually Executed:**
+  - `npm.cmd --prefix client install`: succeeded (`added 84 packages, audited 91 packages, found 0 vulnerabilities`).
+  - `npm.cmd --prefix client run build`: succeeded (`1669 modules transformed`, `dist/index.html 0.68 kB`, `dist/assets/index-BtQQ8LiX.css 34.90 kB`, `dist/assets/index-CfMp283T.js 342.04 kB`, `11.46s`).
+  - Dev server HTTP probes (`http://localhost:5173`): all 10 routes + `/favicon.svg` + `/src/main.jsx` + `/src/styles/index.css` returned HTTP `200`.
+  - Vite SSR `renderToString` smoke check: all 10 routes rendered cleanly with zero runtime exceptions.
+  - Recursive static audit of `client/src` (31 files): 0 TypeScript files, 0 `fetch`/`axios` calls, exact/guaranteed phrases appear only when describing QueueLess's no-exact-promises rule.
+- **Not Verified Automatically:**
+  - Live Chrome visual inspection, browser console check, interactive click testing, and viewport screenshot inspection could not run because Chrome remote debugging (`DevToolsActivePort`) was unavailable (`ENV-004`).
+- **Explicitly NOT Done (Per Phase 2 Rules):**
+  - No backend/server/database code modified (`server/` and `tests/` remain empty).
+  - No authentication, fake API calls, or Socket.IO integrations implemented.
+  - `.gitignore` was preserved untouched.
+
+---
+
 ## 2026-12-24 — Phase 1: Project Foundation and Documentation
 
 - **Summary:** Established the complete, IDE-agnostic project foundation and documentation suite for QueueLess.

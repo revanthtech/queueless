@@ -1,6 +1,6 @@
 # QueueLess — Testing Strategy & Quality Plan
 
-> **Status:** Planned testing strategy (Phase 1). **Zero tests have been implemented or executed.** The `tests/` directory is intentionally empty.
+> **Status:** Planned testing strategy + Phase 2 frontend verification recorded (2026-12-24). Automated unit/integration/E2E test suites in `tests/` are not yet implemented.
 
 ---
 
@@ -92,7 +92,7 @@ When testing begins (Phase 9 or incrementally from Phase 3 onward), keep tests i
 | Phase | Expected Verification |
 | --- | --- |
 | Phase 1 | File tree & documentation completeness check (no app tests exist). |
-| Phase 2 | Responsive UI review, accessibility basics, build check. |
+| Phase 2 | Responsive UI review, accessibility basics, build check. *(Refinement pass executed 2026-12-24: `npm.cmd --prefix client run build` passed in `6.69s`; Vite HTTP probes returned `200` on all 10 routes; automated SSR verification passed `formatMinutesAsTime` checks, all 10 route renders, 14 role-based navigation isolation assertions, Staff `ARRIVED_VERIFIED` priority sorting & active grouping, and removal of Admin perpetual spinner; static audit found 0 TS files and 0 `fetch`/`axios` calls. Automated live Chrome visual/responsive/interaction testing was **not** executed because `DevToolsActivePort` was unavailable — user performed manual browser review before refinement; a quick visual re-check at `390px`/`768px`/`1280px` is recommended after refinement.)* |
 | Phase 3 | SQLite schema, FK/constraint, auth, health, seed & migration checks. |
 | Phase 4 | QR validation & concurrent/idempotent token issuance integration tests. |
 | Phase 5 | Socket.IO room authorization, commit-after-emit & reconnect resync checks. |

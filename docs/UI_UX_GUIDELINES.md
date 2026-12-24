@@ -1,6 +1,6 @@
 # QueueLess — UI/UX Guidelines & Design System
 
-> **Status:** Planned design system (Phase 1). Frontend implementation begins in Phase 2 using **React + JavaScript + Tailwind CSS**.
+> **Status:** Implemented foundation (Phase 2) using **React + JavaScript + Vite + Tailwind CSS v4 (`@tailwindcss/vite`) + Lucide React**. Tokens live in `client/src/styles/index.css`.
 
 ---
 
@@ -21,14 +21,14 @@ QueueLess serves people in stressful or time-sensitive environments (hospitals, 
 
 Use a calm, clinical-modern neutral base with a reassuring teal/indigo brand accent and unmistakable semantic status colors. Verify final hex pairs against **≥ 4.5:1** text contrast (and ≥ 3:1 for large text/UI borders).
 
-| Role | Light Theme Intent | Suggested Tailwind Mapping |
+| Role | Light Theme Intent | Tailwind v4 `@theme` Token |
 | --- | --- | --- |
-| App Background | Soft cool neutral (reduces glare) | `slate-50` |
-| Card / Surface | Crisp white elevated surface | `white` with `slate-200` border |
-| Primary Text | High-contrast charcoal | `slate-900` |
-| Secondary Text | Calm muted metadata | `slate-600` |
-| Brand Primary | Trustworthy calm teal | `teal-700` (hover `teal-800`, tint `teal-50`) |
-| Brand Accent | Focused secondary highlights | `sky-700` (tint `sky-50`) |
+| App Background | Soft cool neutral (reduces glare) | `--color-canvas` (`#f7f9fb`) |
+| Card / Surface | Crisp white elevated surface | `--color-surface` (`#ffffff`), border `--color-line` (`#e2e8f0`) |
+| Primary Text | High-contrast deep navy | `--color-ink-900` (`#0f1f38`) |
+| Secondary Text | Calm muted slate-navy | `--color-ink-600` (`#4c627d`) |
+| Brand Primary | Trustworthy calm teal-emerald | `--color-brand-600` (`#0d7377`, hover `--color-brand-700` `#0a5c5f`, tint `--color-brand-50` `#eff8f8`) |
+| Brand Accent | Focused secondary highlights | `--color-brand-500` (`#149193`) / `sky-700` |
 
 ### Semantic Status Colors (Always paired with text + icon)
 | Status / Meaning | Color Family | Visual Cue |
@@ -71,6 +71,11 @@ Use a calm, clinical-modern neutral base with a reassuring teal/indigo brand acc
   - **Mobile (`360px – 767px`):** Single-column customer flow, centered max-width `480px`, sticky primary bottom CTA (e.g., *"Verify Arrival (Scan QR)"*).
   - **Tablet (`768px – 1279px`):** Split-pane Staff queue list + active counter controls.
   - **Desktop (`1280px+`):** Full multi-column Staff console and Admin analytics grid with persistent sidebar navigation.
+
+- **Role-Based Navigation Isolation (Phase 2 Refinement):** Customer, Staff, and Admin workspaces display **only** their own role navigation plus concise Public Home / How QueueLess Works reference links (`client/src/utils/navigationConfig.js`). Public landing pages expose preview portal links clearly separated from public navigation.
+- **Mobile-First & Elderly-Friendly Customer UX:** Large hero token code and prominent estimated return window (`size="prominent"`), plain-language three-step *"What to do next"* guidance, expandable dual-QR explanation, comfortable `min-h-11` / `min-h-12` touch targets, and clear local-only preview travel-time buffer selector.
+- **Responsive Staff Queue Presentation:** Card list view below `md:` avoids horizontal pinch-scrolling on mobile; structured table view renders from `md:` upward with live search and filter counts.
+- **Keyboard Dismissal:** Public mobile menu and portal slide-over drawer close cleanly on `Escape`.
 
 ---
 

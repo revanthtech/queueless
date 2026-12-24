@@ -13,7 +13,7 @@
 
 | ID | Topic | Current Assumption / Question | Needed By | Status |
 | --- | --- | --- | --- | --- |
-| UA-001 | Frontend bundler / tooling (`PD-001`) | React + Tailwind CSS needs a bundler (e.g., Vite) and router; not yet approved or installed. | Phase 2 | Open |
+| UA-001 | Frontend bundler / tooling (`PD-001`) | Resolved in Phase 2 (`ADR-012`): Vite + React Router + Tailwind CSS v4 (`@tailwindcss/vite`) + Lucide React + npm. | Phase 2 | Resolved |
 | UA-002 | SQLite Node.js driver (`PD-002`) | Choice between `better-sqlite3`, `sqlite3`, or Node built-in `node:sqlite` (depends on installed Node version). | Phase 3 | Open |
 | UA-003 | Staff/Admin auth transport & password hashing (`PD-003`) | `HttpOnly` session cookies vs JWT bearer tokens, and hashing package (`crypto.scrypt` built-in vs `bcrypt`/`argon2`). | Phase 3 | Open |
 | UA-004 | QR code *generation* for Admin print posters (`PD-004`) | `html5-qrcode` handles *scanning*; generating printable QR images requires choosing an open-source library or SVG generator. | Phase 4 / 8 | Open |
@@ -35,3 +35,5 @@
 | ENV-001 | Empty directories (`client/`, `server/`, `tests/`, `docs/screenshots/`) are not tracked by Git by default. | Expected in Phase 1; directories will automatically be tracked once real files are added in Phases 2+. |
 | ENV-002 | Mobile browsers block camera access (`html5-qrcode`) over plain `http://` (except `localhost`). | Plan HTTPS (e.g., tunnel or local cert) for real-device LAN testing and mandatory TLS in staging/production. |
 | ENV-003 | SQLite single-writer concurrency model. | Keep transactions brief, use WAL mode + `busy_timeout`, and deploy as a single Node.js writer process. |
+| ENV-004 | Automated Chrome browser verification unavailable (`DevToolsActivePort` not found). | User manually reviewed initial Phase 2 in browser. Post-refinement visual/interaction check at `390px`, `768px`, and `1280px` is recommended (or enable `chrome://inspect/#remote-debugging` for automated browser QA). |
+| ENV-005 | Windows PowerShell execution policy blocks `npm.ps1`. | Invoke `npm.cmd` in PowerShell (or run commands from CMD/Git Bash). |

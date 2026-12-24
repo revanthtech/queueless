@@ -117,13 +117,20 @@ sequenceDiagram
 
 ## 4. Layer Responsibilities
 
-### 4.1 Frontend (`client/`) — Planned Modular Layout
-*(To be created starting in Phase 2 — kept empty during Phase 1.)*
-- **Views / Pages:**
-  - Customer: Landing/Scan Entry, Service Selection, Digital Token & Live Tracking, Return Verification Scanner.
-  - Staff: Login, Live Queue Console, Counter Control, Priority/Override Modal, Walk-in Assist.
-  - Admin: Login, Establishments/Departments/Services/Counters CRUD, Staff Management, QR Code Management & Print View, Queue Settings, Analytics Dashboard.
-- **Shared Modules:** API client wrapper (handles errors, auth, idempotency keys), Socket.IO client hook (auto-reconnect + state resync on reconnect), reusable accessible UI primitives, date/window formatting helpers (enforces range wording, never exact promises).
+### 4.1 Frontend (`client/`) — Phase 2 Foundation Implemented
+- **Tooling:** Vite + React (JavaScript) + React Router (`react-router-dom`) + Tailwind CSS v4 (`@tailwindcss/vite`) + Lucide React icons + npm.
+- **Directory Structure:**
+  - `client/src/pages/public/` — `LandingPage`, `HowItWorksPage`
+  - `client/src/pages/customer/` — `CustomerDashboardPage`, `QueueTrackingPage`, `TokenDetailsPage`
+  - `client/src/pages/staff/` — `StaffDashboardPage`, `QueueManagementPage`
+  - `client/src/pages/admin/` — `AdminDashboardPage`, `EstablishmentManagementPage`
+  - `client/src/components/layout/` — `Navbar`, `Sidebar`, `PublicLayout`, `DashboardLayout`
+  - `client/src/components/ui/` — `Button`, `Card`, `StatusBadge`, `PriorityBadge`, `PageHeader`, `LoadingState`, `EmptyState`, `StatCard`
+  - `client/src/components/common/` — `BrandLogo`, `DemoNoticeBanner`, `ReturnWindowDisplay`
+  - `client/src/routes/AppRoutes.jsx` — Centralized React Router route configuration
+  - `client/src/hooks/`, `client/src/utils/`, `client/src/styles/index.css` (Tailwind v4 `@theme` design tokens)
+  - `client/src/services/demoData.js` — Static Phase 2 preview fixtures only (no fake API calls or network mocks)
+- **Planned Future Additions (Phases 3–8):** API client wrapper, Socket.IO client hook with reconnect resync, `html5-qrcode` registration & arrival-verification scanners, authentication screens, and operational CRUD modals.
 
 ### 4.2 Backend (`server/`) — Planned Layered Layout
 *(To be created starting in Phase 3 — kept empty during Phase 1.)*

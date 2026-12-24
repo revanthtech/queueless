@@ -10,7 +10,7 @@ This document records approved technology choices and foundational architecture 
 - **Decision:** Use **React** with **JavaScript** (no TypeScript migration or Next.js/meta-framework unless separately approved).
 - **Rationale:** Widely supported across AI coding IDEs and contributors, component-driven for reusable queue cards/modals, fast onboarding, zero extra framework overhead.
 - **Consequences:** Validate API payloads carefully at runtime and keep JSDoc/clear prop naming to maintain readability without static TypeScript types.
-- **Build-Tooling Note:** Vite or another minimal bundler choice is tracked as an open Phase 2 setup confirmation in `KNOWN_ISSUES.md` (requires approval before installing packages).
+- **Build-Tooling Decision:** Approved in Phase 2 — see **ADR-012** (Vite + React Router + Tailwind CSS v4 + Lucide React + npm).
 
 ## ADR-002: Tailwind CSS for Styling
 - **Status:** Accepted (Approved Stack)
@@ -75,8 +75,20 @@ This document records approved technology choices and foundational architecture 
 - **Context:** Keep QueueLess lean, maintainable, transparent, and cost-controlled.
 - **Decision:** No extra frameworks, ORMs, state libraries, CSS frameworks, paid SMS/email/push providers, or paid cloud AI APIs may be added without explicit user approval and an ADR entry.
 
+## ADR-012: Phase 2 Frontend Tooling (Vite, React Router, Tailwind CSS v4, Lucide React, npm)
+- **Status:** Accepted (Phase 2 Approved Stack)
+- **Context:** Phase 2 requires initializing the React + JavaScript + Tailwind CSS frontend inside `client/` with routing, clean iconography, and fast local development/build tooling — without TypeScript, Next.js, or heavy UI component libraries.
+- **Decision:**
+  - **Build tool:** Vite (`^6.3.5`) with `@vitejs/plugin-react` (`^4.4.1`)
+  - **Routing:** React Router (`react-router-dom` `^7.6.0`)
+  - **Styling:** Tailwind CSS v4 (`tailwindcss` `^4.1.7`) via the official `@tailwindcss/vite` (`^4.1.7`) plugin (no legacy `tailwind.config.js` required; design tokens live in `client/src/styles/index.css` using `@theme`)
+  - **Icons:** Lucide React (`lucide-react` `^0.511.0`)
+  - **Package manager:** `npm` (using `npm.cmd` in Windows PowerShell where script execution policies restrict `npm.ps1`)
+- **Rationale:** Official minimal integration, fast HMR, native ESM, accessible SVG icons tree-shaken cleanly, zero unapproved UI frameworks or state managers.
+- **Consequences:** All frontend routes live under `client/src/routes/AppRoutes.jsx`; Phase 2 uses clearly marked static demo fixtures in `client/src/services/demoData.js` (zero fake API calls).
+
 ## Pending Decisions (Require Approval Before Relevant Phase)
-- **PD-001:** Frontend bundler/scaffolding tool (e.g., Vite) for Phase 2.
+- **PD-001:** ~~Frontend bundler/scaffolding tool (e.g., Vite) for Phase 2.~~ **Resolved by ADR-012.**
 - **PD-002:** SQLite Node.js driver (`better-sqlite3` vs `sqlite3` vs Node built-in `node:sqlite`) for Phase 3.
 - **PD-003:** Authentication mechanism (`HttpOnly` session cookies vs JWT) and password hashing library (`bcrypt`/`argon2`/Node `crypto.scrypt`) for Phase 3.
 - **PD-004:** QR code *generation* approach for Admin printable posters (e.g., lightweight open-source package vs client canvas/SVG) for Phase 4/8.

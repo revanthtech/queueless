@@ -4,17 +4,16 @@
 
 QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons, diagnostic centres, and service centres.
 
-> **Core Concept:** `SCAN → GET TOKEN → LEAVE → TRACK → RETURN → GET SERVED`
+> **Core Concept:** `SCAN → GET TOKEN → LEAVE → TRACK → RETURN → VERIFY → GET SERVED`
 
 ---
 
 ## Current Status
 
-- **Phase:** Phase 1 — Project foundation and documentation (**Completed**)
-- **Application Code:** Not started (directories `client/`, `server/`, and `tests/` are intentionally empty)
-- **Packages Installed:** None
-- **Tests Executed:** None (documentation-only phase)
-- **Next Phase:** Phase 2 — Frontend foundation and UI (pending approval)
+- **Phase:** Phase 2 — Frontend foundation and UI (**Completed & refined**)
+- **Frontend (`client/`):** Active Vite + React (JavaScript) + React Router + Tailwind CSS v4 + Lucide React foundation with role-isolated Customer, Staff, and Admin portals (demo preview data only; zero fake API calls)
+- **Backend / Tests:** Not started (`server/` and `tests/` remain empty)
+- **Next Phase:** Phase 3 — Backend and database (awaiting `PD-002` SQLite driver and `PD-003` auth strategy approvals)
 
 ---
 
@@ -80,7 +79,7 @@ QueueLess/
 │   ├── DEVELOPMENT_LOG.md
 │   ├── KNOWN_ISSUES.md
 │   └── HANDOFF.md
-├── client/                    # Planned React frontend (empty)
+├── client/                    # React + Vite + Tailwind CSS v4 frontend (Phase 2 complete)
 ├── server/                    # Planned Node.js/Express backend (empty)
 └── tests/                     # Planned automated test suites (empty)
 ```
@@ -113,8 +112,8 @@ QueueLess/
 ## Development Roadmap
 
 1. **Phase 1:** Project foundation and documentation *(Completed)*
-2. **Phase 2:** Frontend foundation and UI *(Not Started)*
-3. **Phase 3:** Backend and database *(Not Started)*
+2. **Phase 2:** Frontend foundation and UI *(Completed & refined)*
+3. **Phase 3:** Backend and database *(Not Started — next)*
 4. **Phase 4:** Customer registration and QR tokens *(Not Started)*
 5. **Phase 5:** Live queue tracking *(Not Started)*
 6. **Phase 6:** Smart return-time prediction *(Not Started)*
