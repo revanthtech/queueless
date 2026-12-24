@@ -36,7 +36,14 @@ function normalizeIdempotencyKey(raw) {
   return trimmed;
 }
 
-export function createQueueService({ db, qrService, serviceRepo, tokenRepo, nowFn = () => new Date() }) {
+export function createQueueService({
+  db,
+  qrService,
+  serviceRepo,
+  tokenRepo,
+  realtimeEmitter = null,
+  nowFn = () => new Date(),
+}) {
   function buildCustomerTokenDto(row) {
     const tokensAhead = ['WAITING', 'NOTIFIED', 'ARRIVED_VERIFIED', 'DELAYED', 'REQUEUED'].includes(row.status)
       ? tokenRepo.countWaitingAhead({
@@ -210,14 +217,36 @@ export function createQueueService({ db, qrService, serviceRepo, tokenRepo, nowF
         });
 
         const created = tokenRepo.findByTrackingToken(trackingToken);
-        return { row: created, duplicate: false };
+        return {
+          row: created,
+          duplicate: false,
+          notification: {
+            notification_type: 'TOKEN_ISSUED',
+            title: `Token ${tokenCode} issued`,
+            message: prediction.isPaused
+              ? 'Your token is saved. No counters are active right now; we will update your estimated return window once service resumes.'
+              : 'You are free to wait outside the lobby. Watch your estimated return window and scan the Arrival QR at the desk when you return.',
+            created_at: nowIso,
+          },
+        };
       });
+
+      // Emit real-time updates ONLY after SQLite transaction has committed
+      if (!outcome.duplicate && realtimeEmitter) {
+        realtimeEmitter.emitTokenMutation({
+          trackingToken: outcome.row.tracking_token,
+          action: 'TOKEN_ISSUED',
+          notification: outcome.notification,
+        });
+      }
 
       return {
         token: buildCustomerTokenDto(outcome.row),
         duplicate: outcome.duplicate,
       };
     },
+
+    buildCustomerTokenDto,
 
     getCustomerToken(rawTrackingToken) {
       const trackingToken = validateTrackingTokenFormat(rawTrackingToken);
@@ -297,6 +326,20 @@ export function createQueueService({ db, qrService, serviceRepo, tokenRepo, nowF
         });
         return tokenRepo.findByTrackingToken(trackingToken);
       });
+
+      // Emit real-time updates ONLY after SQLite transaction has committed
+      if (realtimeEmitter) {
+        realtimeEmitter.emitTokenMutation({
+          trackingToken: updated.tracking_token,
+          action: 'ARRIVAL_VERIFIED',
+          notification: {
+            notification_type: 'ARRIVAL_VERIFIED',
+            title: 'Arrival verified',
+            message: 'You are checked in at the venue. Please stay nearby; staff will call your token when ready.',
+            created_at: nowIso,
+          },
+        });
+      }
 
       return {
         token_code: updated.token_code,

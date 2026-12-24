@@ -61,8 +61,8 @@
 
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
-| P5-01 | Configure Socket.IO server with room authorization & post-commit emitters | Realtime | Not Started | P4-03 | Public summary vs private token room |
-| P5-02 | Integrate Socket.IO client, connection badges & REST resync on reconnect | Frontend | Not Started | P4-05, P5-01 | Handles offline/reconnecting states |
+| P5-01 | Configure Socket.IO server with room authorization & post-commit emitters | Realtime | Completed | P4-03 | `socket.io` server, server-derived rooms (`token:*`, `service:*:public`, `staff:service:*`, `admin:establishment:*`), monotonic `seq`/`event_id`, post-commit emits; `30/30` tests passed |
+| P5-02 | Integrate Socket.IO client, connection badges & REST resync on reconnect | Frontend | Completed | P4-05, P5-01 | Lazy `socket.io-client`, `useTokenRealtime`, `realtimeDedupe`, `ConnectionStatusBadge`, Vite `/socket.io` WS proxy; build & SSR passed |
 
 ---
 

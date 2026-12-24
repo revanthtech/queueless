@@ -10,11 +10,11 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 4 — Customer registration and QR tokens (**Completed**)
-- **Frontend (`client/`):** Vite + React (JavaScript) + React Router + Tailwind CSS v4 + Lucide React + lazy-loaded `html5-qrcode` scanner with manual fallback, `/register`, `/verify-arrival/:qrToken`, and live server-backed token view `/customer/token/:trackingToken` (Phase 2 demo portals preserved on `/customer`, `/staff`, `/admin`)
-- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables + `schema_migrations`) + `qrcode` (SVG/data URL generation) + `HttpOnly` cookie sessions + `scrypt` + dual-QR validation + atomic daily token sequences & idempotency + server-validated arrival verification
-- **Tests (`tests/`):** `26/26` automated `node:test` server tests passing + `15/15` SSR routes verified
-- **Next Phase:** Phase 5 — Live queue tracking (Socket.IO real-time updates)
+- **Phase:** Phase 5 — Live queue tracking (**Completed**)
+- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` (`useTokenRealtime`, `ConnectionStatusBadge`, dedupe + auto REST resync on reconnect)
+- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables) + `qrcode` + `socket.io` (authorized rooms, monotonic post-commit emitters, zero PII in public rooms) + `HttpOnly` cookie sessions + `scrypt`
+- **Tests (`tests/`):** `30/30` automated `node:test` server & Socket.IO tests passing + `15/15` SSR routes verified
+- **Next Phase:** Phase 6 — Smart return-time prediction
 
 ---
 
@@ -116,8 +116,8 @@ QueueLess/
 2. **Phase 2:** Frontend foundation and UI *(Completed & refined)*
 3. **Phase 3:** Backend and database *(Completed)*
 4. **Phase 4:** Customer registration and QR tokens *(Completed)*
-5. **Phase 5:** Live queue tracking *(Not Started — next)*
-6. **Phase 6:** Smart return-time prediction *(Not Started)*
+5. **Phase 5:** Live queue tracking *(Completed)*
+6. **Phase 6:** Smart return-time prediction *(Not Started — next)*
 7. **Phase 7:** Physical return verification *(Not Started)*
 8. **Phase 8:** Staff and admin dashboards *(Not Started)*
 9. **Phase 9:** Testing and security *(Not Started)*

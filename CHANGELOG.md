@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.5.0-alpha] — 2026-12-24
+
+### Added — Phase 5: Real-Time Queue Tracking (Complete)
+
+- Installed `socket.io` (`server/`, `0` vulnerabilities) and `socket.io-client` (`client/`, `0` vulnerabilities).
+- Added `server/src/realtime/socketServer.js` with cookie-auth handshake, strictly authorized server-derived rooms (`token:*`, `service:*:public`, `staff:service:*`, `admin:establishment:*`), sanitized public summaries (zero PII/tokens), staff deltas without raw `tracking_token`, and monotonic `seq`/`event_id` metadata.
+- Wired post-commit emitters in `queueService.js` and graceful shutdown in `server.js`.
+- Added Vite `/socket.io` WS proxy, `realtimeDedupe.js`, lazy `useTokenRealtime.js` (auto REST resync on reconnect/visibility/`online`), `ConnectionStatusBadge.jsx` (`Live` / `Connecting…` / `Reconnecting…` / `Offline`), and wired `LiveTokenPage.jsx`.
+- Added `tests/server/p5-realtime.test.js` (`30/30` server tests passing).
+
+---
+
 ## [0.4.0-alpha] — 2026-12-24
 
 ### Added — Phase 4: Customer Registration & QR Tokens (Complete)

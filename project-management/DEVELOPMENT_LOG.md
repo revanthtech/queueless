@@ -4,6 +4,22 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 5: Real-Time Queue Tracking (Socket.IO)
+
+- **Summary:** Implemented authorized Socket.IO server rooms, monotonic post-commit emitters, client live tracking hook with deduplication and REST resync on reconnect, connection status badges, and real Socket.IO integration tests.
+- **Packages Installed:** `socket.io` (`server/`, `+21 packages`, `0` vulnerabilities) and `socket.io-client` (`client/`, `+7 packages`, `0` vulnerabilities).
+- **Files Created / Updated:**
+  - `server/src/realtime/socketServer.js` (cookie-authenticated handshake, server-derived room joins rejecting client room names/spoofed establishment IDs, sanitized public summary, staff delta without raw `tracking_token`, monotonic `seq`/`event_id`)
+  - Updated `server/src/services/queueService.js` (post-commit emitters only) and `server/src/server.js` (emitter proxy + graceful Socket.IO shutdown)
+  - `client/vite.config.js` (`/socket.io` WS proxy), `client/src/utils/realtimeDedupe.js`, `client/src/hooks/useTokenRealtime.js`, `client/src/components/common/ConnectionStatusBadge.jsx`, updated `client/src/pages/customer/LiveTokenPage.jsx`
+  - Added `tests/server/p5-realtime.test.js`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **30/30 passed** (`5138.98ms`) including real `socket.io-client` delivery, zero-PII/token leak checks, unauthorized/cross-establishment denials, zero emissions on failed registration, reconnect + REST resync, and `shouldAcceptRealtimeEvent` stale/duplicate rejection.
+  - `npm.cmd --prefix client run build`: **Passed** (`16.60s`, `1736` modules; `socket.io-client` lazy-chunked into `esm-D0sFDS_k.js` and `html5-qrcode` into `esm-D8yg_Z1A.js`).
+  - `verify-phase4.mjs` (SSR): **15/15 routes rendered cleanly** + `extractQrToken` + role-isolation assertions passed.
+
+---
+
 ## 2026-12-24 — Phase 4 Milestone P4-05: Live Digital Token Card & Arrival Verification UI
 
 - **Summary:** Completed Phase 4 with server-backed Customer Digital Token Card (`LiveTokenPage.jsx`) and native-camera Arrival Verification route (`VerifyArrivalPage.jsx`), preserving the Phase 2 demo portals intact.

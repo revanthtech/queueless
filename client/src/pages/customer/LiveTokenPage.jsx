@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { ReturnWindowDisplay } from '../../components/common/ReturnWindowDisplay';
+import { ConnectionStatusBadge } from '../../components/common/ConnectionStatusBadge';
 import { QrScanner } from '../../components/common/QrScanner';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -19,6 +20,7 @@ import { StatusBadge, PriorityBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { apiClient } from '../../services/apiClient';
+import { useTokenRealtime } from '../../hooks/useTokenRealtime';
 import { formatIsoTimeLocal, cn } from '../../utils/formatters';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
@@ -65,6 +67,41 @@ export function LiveTokenPage() {
   useEffect(() => {
     fetchToken();
   }, [fetchToken]);
+
+  const { connectionState } = useTokenRealtime({
+    trackingToken,
+    enabled: Boolean(token && !error),
+    onTokenUpdated: (updated) => {
+      setToken((prev) => (prev ? { ...prev, ...updated } : updated));
+    },
+    onSummaryUpdated: (summary) => {
+      setToken((prev) =>
+        prev
+          ? {
+              ...prev,
+              active_counters: summary.active_counters,
+              currently_serving_codes: summary.currently_serving_codes,
+            }
+          : prev,
+      );
+    },
+    onNotificationCreated: (note) => {
+      setToken((prev) => {
+        if (!prev) return prev;
+        const existing = prev.notifications || [];
+        if (note.event_id && existing.some((n) => n.event_id === note.event_id)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          notifications: [{ id: note.id || note.event_id || Date.now(), ...note }, ...existing].slice(0, 20),
+        };
+      });
+    },
+    onResync: () => {
+      fetchToken({ silent: true });
+    },
+  });
 
   async function handleArrivalScan(qrToken) {
     setVerifying(true);
@@ -132,7 +169,8 @@ export function LiveTokenPage() {
             title={`${token.token_code} — ${token.service_name}`}
             description={`${token.establishment_name} · ${token.department_name}`}
             actions={
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <ConnectionStatusBadge state={connectionState} />
                 <Button variant="secondary" size="sm" onClick={copyPrivateLink}>
                   {copied ? (
                     <>
@@ -298,7 +336,7 @@ export function LiveTokenPage() {
               <Card>
                 <CardHeader
                   title="Updates & Messages"
-                  subtitle="Keep this private link safe — real-time Socket.IO push connects in Phase 5."
+                  subtitle="Updates arrive automatically while Live. Refresh remains available anytime."
                 />
                 {(!token.notifications || token.notifications.length === 0) ? (
                   <p className="text-sm text-ink-600">No messages yet.</p>

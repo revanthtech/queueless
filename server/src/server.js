@@ -11,6 +11,7 @@ import { createTokenRepository } from './repositories/tokenRepository.js';
 import { createAuthService } from './services/authService.js';
 import { createQrService } from './services/qrService.js';
 import { createQueueService } from './services/queueService.js';
+import { createSocketServer } from './realtime/socketServer.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
@@ -26,9 +27,25 @@ const sessionRepo = createSessionRepository(db);
 const qrRepo = createQrRepository(db);
 const serviceRepo = createServiceRepository(db);
 const tokenRepo = createTokenRepository(db);
+
 const authService = createAuthService({ config, userRepo, sessionRepo });
 const qrService = createQrService({ config, db, qrRepo, serviceRepo });
-const queueService = createQueueService({ db, qrService, serviceRepo, tokenRepo });
+
+// Deferred emitter bridge so queueService and Socket.IO share the same authoritative DTO builder
+let activeEmitter = null;
+const emitterProxy = {
+  emitTokenMutation(payload) {
+    if (activeEmitter) activeEmitter.emitTokenMutation(payload);
+  },
+};
+
+const queueService = createQueueService({
+  db,
+  qrService,
+  serviceRepo,
+  tokenRepo,
+  realtimeEmitter: emitterProxy,
+});
 
 const app = createApp(config, {
   checkDb: () => healthRepo.ping(),
@@ -38,12 +55,23 @@ const app = createApp(config, {
 });
 const server = http.createServer(app);
 
+const realtime = createSocketServer({
+  httpServer: server,
+  config,
+  authService,
+  serviceRepo,
+  tokenRepo,
+  getCustomerTokenDto: (row) => queueService.buildCustomerTokenDto(row),
+});
+activeEmitter = realtime.emitter;
+
 server.listen(config.port, () => {
   console.log(`QueueLess server listening on http://localhost:${config.port} (${config.nodeEnv})`);
 });
 
-function shutdown(signal) {
+async function shutdown(signal) {
   console.log(`Received ${signal}; shutting down gracefully...`);
+  await realtime.close();
   server.close(() => {
     closeDatabase(db);
     process.exit(0);
