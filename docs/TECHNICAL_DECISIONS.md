@@ -1,0 +1,84 @@
+# QueueLess — Technical Decisions (ADR Log)
+
+This document records approved technology choices and foundational architecture decisions in concise ADR (Architecture Decision Record) format. Changes require explicit user approval and a new/updated ADR.
+
+---
+
+## ADR-001: React + JavaScript for Frontend
+- **Status:** Accepted (Approved Stack)
+- **Context:** QueueLess needs a responsive mobile-first customer web app plus interactive real-time Staff and Admin dashboards without forcing users to install native apps.
+- **Decision:** Use **React** with **JavaScript** (no TypeScript migration or Next.js/meta-framework unless separately approved).
+- **Rationale:** Widely supported across AI coding IDEs and contributors, component-driven for reusable queue cards/modals, fast onboarding, zero extra framework overhead.
+- **Consequences:** Validate API payloads carefully at runtime and keep JSDoc/clear prop naming to maintain readability without static TypeScript types.
+- **Build-Tooling Note:** Vite or another minimal bundler choice is tracked as an open Phase 2 setup confirmation in `KNOWN_ISSUES.md` (requires approval before installing packages).
+
+## ADR-002: Tailwind CSS for Styling
+- **Status:** Accepted (Approved Stack)
+- **Context:** Need a clean, consistent, accessible, responsive design system across mobile customer screens, tablet staff desks, and desktop admin analytics.
+- **Decision:** Use **Tailwind CSS**.
+- **Rationale:** Utility-first classes accelerate responsive mobile-first styling, enforce consistent spacing/color tokens, simplify print styling for QR posters, and avoid extra component-library lock-in.
+- **Consequences:** Maintain discipline by extracting repeated UI primitives into reusable React components and following `docs/UI_UX_GUIDELINES.md`.
+
+## ADR-003: Node.js + Express.js for Backend
+- **Status:** Accepted (Approved Stack)
+- **Context:** Need a lightweight, JavaScript-unified REST API and real-time host capable of running prediction calculations, QR validation, auth/RBAC, and Socket.IO cleanly.
+- **Decision:** Use **Node.js** with **Express.js**.
+- **Rationale:** Same language as frontend (reduces context switching), mature middleware ecosystem, straightforward layered architecture (routes → controllers → services → repositories).
+- **Consequences:** Keep Express controllers thin; enforce explicit input validation, centralized error handling, and security headers before deployment.
+
+## ADR-004: SQLite as Primary Database
+- **Status:** Accepted (Approved Stack)
+- **Context:** Early- and mid-stage deployment needs a zero-cost, self-contained relational database with strong transactional integrity and simple backups.
+- **Decision:** Use **SQLite** with `PRAGMA foreign_keys = ON`, `WAL` mode, and `BEGIN IMMEDIATE` transactions for atomic token numbering and queue mutations.
+- **Rationale:** Zero external DB infrastructure/cost, reliable ACID transactions, easy local testing, great fit for single-server establishments.
+- **Trade-offs / Consequences:** Single-writer concurrency model; not designed for multi-region horizontally scaled write clusters without a future approved migration. Mitigated by keeping SQL queries isolated inside repository modules and avoiding long-held transactions.
+
+## ADR-005: Socket.IO for Real-Time Updates
+- **Status:** Accepted (Approved Stack)
+- **Context:** Customers tracking queues remotely and staff consoles must reflect queue changes, arrival verifications, delays, and priority updates promptly.
+- **Decision:** Use **Socket.IO** paired with REST API hydration.
+- **Rationale:** Built-in room scoping, automatic reconnection, and fallback to HTTP long-polling on restrictive hospital/mobile networks.
+- **Consequences:** Always emit Socket.IO events **after** SQLite transaction commit. Treat Socket.IO as a push accelerator; REST remains the authoritative source of truth on load/reconnect.
+
+## ADR-006: `html5-qrcode` for In-Browser QR Scanning
+- **Status:** Accepted (Approved Stack)
+- **Context:** Dual-QR registration and arrival verification must work directly in mobile web browsers without native apps.
+- **Decision:** Use **`html5-qrcode`**.
+- **Rationale:** Established open-source library supporting mobile rear cameras directly in browser contexts.
+- **Consequences:** Production **must** serve over HTTPS (required by browsers for camera access). Always provide clear permission-denied instructions and fallback options (native camera URL open / staff-assisted flow).
+
+## ADR-007: Git + GitHub for Version Control
+- **Status:** Accepted (Approved Stack)
+- **Context:** Long-term maintainability and collaboration across environments/AI IDEs.
+- **Decision:** Use **Git** and **GitHub** with `.gitignore` strictly blocking secrets, `.env` files, `node_modules/`, build outputs, and SQLite DB files.
+
+## ADR-008: Estimated Return Windows (Never Exact Wait Times)
+- **Status:** Accepted (Core Domain Decision)
+- **Context:** Real-world service times vary unpredictably due to complex cases, delays, and emergencies. Promising exact wait times erodes customer trust and causes crowding/disputes.
+- **Decision:** Always compute, store, return, and display an **estimated return window** (`estimated_return_window_start` to `estimated_return_window_end`) with uncertainty spread and optional travel-time buffer.
+- **Rationale:** Honest communication lowers anxiety, improves window hit-rate, and aligns customer arrival expectations with real operations.
+
+## ADR-009: Dual-QR Verification Model (`REGISTRATION` vs `ARRIVAL_VERIFICATION`)
+- **Status:** Accepted (Core Security & Workflow Decision)
+- **Context:** A single QR code cannot reliably prove both initial physical presence and return physical presence before service.
+- **Decision:** Issue distinct, rotatable QR codes tagged with `qr_type` (`REGISTRATION` vs `ARRIVAL_VERIFICATION`), validated strictly server-side with establishment matching.
+- **Rationale:** Eliminates remote queue stuffing and confirms returning customers are actually on-site before staff calls them.
+
+## ADR-010: Monorepo Directory Structure (`client/`, `server/`, `tests/`, `docs/`, `project-management/`)
+- **Status:** Accepted
+- **Context:** Project must be cleanly organized and portable across Antigravity, Cursor, VS Code, and other AI coding IDEs without relying on chat history or IDE-specific rules.
+- **Decision:** Keep frontend (`client/`), backend (`server/`), tests (`tests/`), documentation (`docs/`), and tracking/handoff (`project-management/`) in one repository anchored by root `AGENTS.md`.
+- **Rationale:** Single source of truth, atomic commits spanning docs + code + tests, straightforward cross-IDE handoff.
+
+## ADR-011: Strict No-Unapproved-Dependencies / No-Paid-Services Policy
+- **Status:** Accepted
+- **Context:** Keep QueueLess lean, maintainable, transparent, and cost-controlled.
+- **Decision:** No extra frameworks, ORMs, state libraries, CSS frameworks, paid SMS/email/push providers, or paid cloud AI APIs may be added without explicit user approval and an ADR entry.
+
+## Pending Decisions (Require Approval Before Relevant Phase)
+- **PD-001:** Frontend bundler/scaffolding tool (e.g., Vite) for Phase 2.
+- **PD-002:** SQLite Node.js driver (`better-sqlite3` vs `sqlite3` vs Node built-in `node:sqlite`) for Phase 3.
+- **PD-003:** Authentication mechanism (`HttpOnly` session cookies vs JWT) and password hashing library (`bcrypt`/`argon2`/Node `crypto.scrypt`) for Phase 3.
+- **PD-004:** QR code *generation* approach for Admin printable posters (e.g., lightweight open-source package vs client canvas/SVG) for Phase 4/8.
+- **PD-005:** Automated test runner(s) (`node:test` built-in vs additional JS testing libraries) for Phase 9.
+- **PD-006:** Hosting platform / cloud environment for Phase 10.

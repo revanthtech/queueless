@@ -1,0 +1,130 @@
+# QueueLess
+
+**Smart QR-based queue management and return-time prediction platform.**
+
+QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons, diagnostic centres, and service centres.
+
+> **Core Concept:** `SCAN → GET TOKEN → LEAVE → TRACK → RETURN → GET SERVED`
+
+---
+
+## Current Status
+
+- **Phase:** Phase 1 — Project foundation and documentation (**Completed**)
+- **Application Code:** Not started (directories `client/`, `server/`, and `tests/` are intentionally empty)
+- **Packages Installed:** None
+- **Tests Executed:** None (documentation-only phase)
+- **Next Phase:** Phase 2 — Frontend foundation and UI (pending approval)
+
+---
+
+## How It Works
+
+1. Customer physically visits an establishment and scans its **registration QR code**.
+2. Customer selects a department, doctor, or service.
+3. Customer receives a **digital queue token**.
+4. Customer leaves the waiting area and tracks progress remotely in real time.
+5. QueueLess predicts an **estimated return window** (never a guaranteed exact wait time), factoring in an optional travel-time buffer.
+6. Customer receives timely return and delay alerts.
+7. Customer returns and scans a **second QR code** to verify physical arrival.
+8. Staff verifies arrival and calls the customer for service.
+
+---
+
+## User Roles
+
+- **Customer:** Scan QR codes, select service, receive digital token, track queue remotely, receive return notifications, verify physical arrival.
+- **Staff:** Manage live queues, verify arrived customers, call next token, mark completed/absent/delayed, handle emergency/priority cases with audit oversight.
+- **Admin:** Manage establishments, departments, services, and staff; configure queue & prediction settings; view operational analytics.
+
+---
+
+## Approved Technology Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React, JavaScript, Tailwind CSS |
+| Backend | Node.js, Express.js |
+| Database | SQLite |
+| Real-time | Socket.IO |
+| QR Scanning | `html5-qrcode` |
+| Version Control | Git, GitHub |
+
+No additional frameworks or paid services may be introduced without explicit approval.
+
+---
+
+## Repository Structure
+
+```text
+QueueLess/
+├── AGENTS.md                  # Mandatory AI & contributor instructions
+├── README.md                  # Project entry point (this file)
+├── CHANGELOG.md               # Version and milestone history
+├── .gitignore                 # Git ignore rules
+├── docs/                      # Product, architecture, API, UI, DB & ops docs
+│   ├── PROJECT_OVERVIEW.md
+│   ├── REQUIREMENTS.md
+│   ├── SYSTEM_ARCHITECTURE.md
+│   ├── DATABASE_DESIGN.md
+│   ├── API_DOCUMENTATION.md
+│   ├── UI_UX_GUIDELINES.md
+│   ├── FEATURE_SPECIFICATIONS.md
+│   ├── TECHNICAL_DECISIONS.md
+│   ├── TESTING.md
+│   ├── DEPLOYMENT.md
+│   └── screenshots/           # UI screenshots (empty until Phase 2+)
+├── project-management/        # Roadmap, tracking, logs & IDE-agnostic handoff
+│   ├── MASTER_PLAN.md
+│   ├── TASK_TRACKER.md
+│   ├── DEVELOPMENT_LOG.md
+│   ├── KNOWN_ISSUES.md
+│   └── HANDOFF.md
+├── client/                    # Planned React frontend (empty)
+├── server/                    # Planned Node.js/Express backend (empty)
+└── tests/                     # Planned automated test suites (empty)
+```
+
+---
+
+## Documentation Index
+
+| Document | Purpose |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Strict rules and workflow for AI coding tools and contributors |
+| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Vision, workflows, users, unique features, and scope |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Functional and non-functional requirements |
+| [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | Frontend, backend, SQLite, Socket.IO, and prediction architecture |
+| [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) | ER model, tables, fields, constraints, indexes, and token states |
+| [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | Planned REST endpoints and Socket.IO event contracts |
+| [docs/UI_UX_GUIDELINES.md](docs/UI_UX_GUIDELINES.md) | Design system, accessibility, responsiveness, and UX copy rules |
+| [docs/FEATURE_SPECIFICATIONS.md](docs/FEATURE_SPECIFICATIONS.md) | Detailed behaviour and edge cases for every feature |
+| [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) | Architecture decision records (ADRs) and stack rationale |
+| [docs/TESTING.md](docs/TESTING.md) | Unit, integration, E2E, security, and device testing plan |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Planned environments, configuration, SQLite persistence & security |
+| [project-management/MASTER_PLAN.md](project-management/MASTER_PLAN.md) | 10-phase development roadmap and milestones |
+| [project-management/TASK_TRACKER.md](project-management/TASK_TRACKER.md) | Live task statuses across all phases |
+| [project-management/DEVELOPMENT_LOG.md](project-management/DEVELOPMENT_LOG.md) | Chronological record of project work |
+| [project-management/KNOWN_ISSUES.md](project-management/KNOWN_ISSUES.md) | Known issues, risks, and unresolved assumptions |
+| [project-management/HANDOFF.md](project-management/HANDOFF.md) | Current session state and exact next action |
+
+---
+
+## Development Roadmap
+
+1. **Phase 1:** Project foundation and documentation *(Completed)*
+2. **Phase 2:** Frontend foundation and UI *(Not Started)*
+3. **Phase 3:** Backend and database *(Not Started)*
+4. **Phase 4:** Customer registration and QR tokens *(Not Started)*
+5. **Phase 5:** Live queue tracking *(Not Started)*
+6. **Phase 6:** Smart return-time prediction *(Not Started)*
+7. **Phase 7:** Physical return verification *(Not Started)*
+8. **Phase 8:** Staff and admin dashboards *(Not Started)*
+9. **Phase 9:** Testing and security *(Not Started)*
+10. **Phase 10:** Deployment and final documentation *(Not Started)*
+
+---
+
+## Working With Any AI Coding IDE
+
+Before starting any session in Antigravity, Cursor, VS Code, or another AI IDE, instruct the tool to read [AGENTS.md](AGENTS.md) and [project-management/HANDOFF.md](project-management/HANDOFF.md) first.

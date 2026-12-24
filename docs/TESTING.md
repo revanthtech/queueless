@@ -1,0 +1,103 @@
+# QueueLess — Testing Strategy & Quality Plan
+
+> **Status:** Planned testing strategy (Phase 1). **Zero tests have been implemented or executed.** The `tests/` directory is intentionally empty.
+
+---
+
+## 1. Testing Principles
+
+1. **No false completion:** Never mark a feature or task `Completed` until its relevant tests/verifications have actually been run and passed.
+2. **Test isolation:** Automated tests must always run against a fresh, ephemeral SQLite database (in-memory or temp path) — never against developer or production data.
+3. **High-value coverage first:** Prioritize concurrency safety, state-machine correctness, QR security, prediction math, RBAC, and real-time sync.
+4. **No unapproved frameworks:** Exact test-runner packages must be confirmed before installation. Node.js includes a zero-dependency built-in test runner (`node:test` + `node:assert`), which is a candidate for backend unit/integration tests alongside any separately approved UI/E2E tools.
+
+---
+
+## 2. Planned Testing Pyramid (`tests/` Layout Suggestion)
+
+When testing begins (Phase 9 or incrementally from Phase 3 onward), keep tests inside `tests/`:
+- **Unit Tests:** Pure logic (prediction window math, outlier filtering, travel-time buffer shifts, state-transition matrix, token code formatting, QR validation helpers, input validators).
+- **Integration Tests:** Express REST routes + SQLite transactions + Socket.IO room broadcasts (verifying persistence, foreign keys, concurrency, RBAC, error envelopes).
+- **End-to-End (E2E) Tests:** Full browser workflows simulating Customer → Staff → Admin across real-time updates (tooling choice pending approval).
+- **Manual Real-Device Tests:** Physical QR scanning with `html5-qrcode` on Android Chrome and iOS Safari over HTTPS (camera permissions, low light, screen rotation, weak mobile network).
+- **Security & Accessibility Audits:** Authorization bypass checks, SQL injection payloads, XSS escaping, rate-limit behavior, keyboard navigation, contrast, screen-reader `aria-live` announcements.
+
+---
+
+## 3. Critical Test Scenarios Matrix
+
+### 3.1 QR Registration & Token Generation
+- Valid `REGISTRATION` QR returns active services and wait *ranges*.
+- Expired, revoked, or unknown QR returns safe error (`400`/`404`).
+- `ARRIVAL_VERIFICATION` QR submitted to registration endpoint is rejected (`INVALID_QR_TYPE`).
+- **Concurrency:** 20 simultaneous registration requests on the same service produce 20 unique sequential `token_code`s with zero duplicates.
+- **Idempotency:** Duplicate submission with same `idempotency_key` returns the original token.
+- Service with `is_accepting_tokens = 0` rejects new tokens.
+
+### 3.2 Real-Time Queue Tracking
+- Private `tracking_token` allows access only to that token; guessing or using integer IDs fails.
+- Service summary Socket.IO room never leaks customer names or `tracking_token`s.
+- Events are **not** emitted if a SQLite transaction rolls back.
+- Reconnect after drop triggers REST resync and eliminates stale state.
+
+### 3.3 Dynamic Estimation & Return-Time Prediction
+- Returns `estimated_return_window_start` ≤ `estimated_return_window_end` (never exact single promised time).
+- Low-sample service smoothly blends rolling duration with `default_service_minutes`.
+- Extreme outlier duration (e.g., 3-hour accidental unclosed ticket) is flagged and does not blow up predictions.
+- `active_counters = 0` returns paused state (no division-by-zero / `NaN` / `Infinity`).
+- Adding a second active counter pulls forward downstream windows appropriately.
+- Updating `travel_time_buffer_minutes` shifts `recommended_return_prompt_at` without changing `queue_order_key`.
+- Travel buffer beyond `max_travel_buffer_minutes` or negative values are rejected/clamped.
+
+### 3.4 Second QR Arrival Verification
+- Valid `ARRIVAL_VERIFICATION` QR for same establishment marks token `ARRIVED_VERIFIED` and records `arrival_verified_at`.
+- Using `REGISTRATION` QR fails with clear message.
+- Using `ARRIVAL_VERIFICATION` QR from a *different* establishment fails.
+- Verifying a `COMPLETED`, `CANCELLED`, or `MISSED` token returns `409 Conflict`.
+- Duplicate valid arrival scan is safe/idempotent.
+- Manual staff override requires authenticated Staff and non-empty reason; logs audit entry.
+
+### 3.5 Absence, Missed Turns & State Machine
+- Illegal transitions (e.g., `WAITING → COMPLETED`, `CANCELLED → CALLED`) return `409 Conflict`.
+- Marking `ABSENT` increments `missed_turn_count` and logs `token_status_history`.
+- `REQUEUE_OFFSET` places token behind the configured offset accurately.
+- Reaching `max_missed_turns` transitions token to terminal `MISSED`.
+- Two staff counters clicking **Call Next** simultaneously never assign the same token twice.
+
+### 3.6 Priority & Emergency Oversight
+- Customer endpoint cannot pass or escalate `priority_level`.
+- Staff/Admin elevation requires valid `reason_category` and creates immutable `priority_audit_logs` entry.
+- `EMERGENCY` orders ahead of `PRIORITY`, which orders ahead of `NORMAL`.
+- Inserting an emergency token recalculates downstream return windows and triggers delay alerts when shift ≥ threshold.
+
+### 3.7 Security, RBAC & Privacy
+- Unauthenticated requests to `/api/v1/staff/*` and `/api/v1/admin/*` return `401`.
+- `STAFF` token accessing `/api/v1/admin/*` returns `403`.
+- Staff scoped to Establishment A cannot read/mutate Establishment B queues (`403`/`404`).
+- Unauthorized Socket.IO `join:staff_service` / `join:admin_establishment` attempts are denied.
+- SQL injection strings in search/name/reason inputs are safely stored/escaped via parameterized queries.
+- Production error handler never returns stack traces.
+
+### 3.8 UI / Accessibility / Responsive Checks
+- Customer screens usable cleanly at `360px` width with touch targets ≥ `44px`.
+- Staff/Admin dashboards fully navigable by keyboard (`Tab`, `Enter`, `Escape`).
+- Status badges show icon/text in addition to color.
+- No copy anywhere promises an *"exact"* or *"guaranteed"* wait time.
+- Return window accuracy handles zero completed tokens without showing `NaN%`.
+
+---
+
+## 4. Phase-by-Phase Verification Expectations
+
+| Phase | Expected Verification |
+| --- | --- |
+| Phase 1 | File tree & documentation completeness check (no app tests exist). |
+| Phase 2 | Responsive UI review, accessibility basics, build check. |
+| Phase 3 | SQLite schema, FK/constraint, auth, health, seed & migration checks. |
+| Phase 4 | QR validation & concurrent/idempotent token issuance integration tests. |
+| Phase 5 | Socket.IO room authorization, commit-after-emit & reconnect resync checks. |
+| Phase 6 | Comprehensive unit tests for prediction math, outliers, buffer & delay alerts. |
+| Phase 7 | Dual-QR security tests + real mobile device camera tests over HTTPS. |
+| Phase 8 | RBAC, staff call-next concurrency, priority audit & analytics aggregation tests. |
+| Phase 9 | Full regression suite, security audit, E2E flow & performance smoke check. |
+| Phase 10 | Production staging smoke test, HTTPS/camera verification, backup/restore drill. |

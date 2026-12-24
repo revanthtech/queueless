@@ -1,0 +1,118 @@
+# QueueLess — Task Tracker
+
+> **Allowed Status Values (Strict):** `Not Started` · `In Progress` · `Completed` · `Blocked`
+> Only mark a task `Completed` after deliverables are created and verified. Never claim unimplemented features are done or tested.
+
+---
+
+## Phase 1: Project Foundation and Documentation
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P1-01 | Create permanent directory skeleton (`docs/screenshots/`, `client/`, `server/`, `tests/`, `project-management/`) | Structure | Completed | None | Empty folders kept intentionally empty |
+| P1-02 | Create comprehensive IDE-agnostic `AGENTS.md` | Governance | Completed | None | Strict rules & reading order |
+| P1-03 | Create `README.md`, `CHANGELOG.md`, and `.gitignore` | Root | Completed | None | Blocks `.env`, SQLite DBs, `node_modules` |
+| P1-04 | Author `docs/PROJECT_OVERVIEW.md` and `docs/REQUIREMENTS.md` | Docs | Completed | None | All workflows, roles, FR/NFRs |
+| P1-05 | Author `docs/SYSTEM_ARCHITECTURE.md` and `docs/DATABASE_DESIGN.md` | Docs | Completed | None | Includes Mermaid diagrams & SQLite schema |
+| P1-06 | Author `docs/API_DOCUMENTATION.md` and `docs/UI_UX_GUIDELINES.md` | Docs | Completed | None | REST + Socket.IO contracts & design system |
+| P1-07 | Author `docs/FEATURE_SPECIFICATIONS.md` and `docs/TECHNICAL_DECISIONS.md` | Docs | Completed | None | All 12 unique features & ADRs + pending decisions |
+| P1-08 | Author `docs/TESTING.md` and `docs/DEPLOYMENT.md` | Docs | Completed | None | Test plan & deployment/env contract |
+| P1-09 | Author `project-management/` files (`MASTER_PLAN.md`, `TASK_TRACKER.md`, `DEVELOPMENT_LOG.md`, `KNOWN_ISSUES.md`, `HANDOFF.md`) | PM | Completed | P1-01–P1-08 | Ready for cross-IDE handoff |
+| P1-10 | Verify complete file tree, documentation consistency, and Git readiness | Verification | Completed | P1-01–P1-09 | Structure & `git status` verified; no code/packages/tests |
+
+---
+
+## Phase 2: Frontend Foundation and UI
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P2-01 | Confirm frontend build tooling (PD-001) with user | Decision | Not Started | Phase 1 | Approval required before installing packages |
+| P2-02 | Initialize React + JavaScript + Tailwind CSS in `client/` | Frontend | Not Started | P2-01 | Follow `docs/UI_UX_GUIDELINES.md` |
+| P2-03 | Build shared accessible UI components & window formatting utilities | Frontend | Not Started | P2-02 | Range-only copy guardrails |
+| P2-04 | Build static/mock Customer, Staff, and Admin layout shells | Frontend | Not Started | P2-03 | Capture initial screenshots in `docs/screenshots/` |
+
+---
+
+## Phase 3: Backend and Database
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P3-01 | Confirm SQLite driver (PD-002) and auth/hashing strategy (PD-003) | Decision | Not Started | Phase 1 | Approval required before installing packages |
+| P3-02 | Initialize Express server, config validation, `.env.example`, and `/api/v1/health` | Backend | Not Started | P3-01 | Strict error envelope |
+| P3-03 | Implement SQLite schema initialization, PRAGMAs, and repository layer | Database | Not Started | P3-02 | Match `docs/DATABASE_DESIGN.md` |
+| P3-04 | Implement Staff/Admin authentication, RBAC, and establishment scoping | Security | Not Started | P3-03 | Add minimal dev seed script |
+
+---
+
+## Phase 4: Customer Registration and QR Tokens
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P4-01 | Confirm QR code generation approach (PD-004) | Decision | Not Started | Phase 3 | For Admin QR poster generation |
+| P4-02 | Implement `REGISTRATION` QR validation & service listing API | Backend | Not Started | P3-03 | Reject `ARRIVAL_VERIFICATION` codes |
+| P4-03 | Implement atomic daily token sequence & idempotent token issuance API | Backend | Not Started | P4-02 | `BEGIN IMMEDIATE` transaction |
+| P4-04 | Build `html5-qrcode` registration scanner, fallbacks & service selection UI | Frontend | Not Started | P2-04, P4-02 | Mobile-first with permission fallback |
+| P4-05 | Build Customer Digital Token Card view | Frontend | Not Started | P4-03, P4-04 | Displays `tracking_token` session |
+
+---
+
+## Phase 5: Live Queue Tracking
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P5-01 | Configure Socket.IO server with room authorization & post-commit emitters | Realtime | Not Started | P4-03 | Public summary vs private token room |
+| P5-02 | Integrate Socket.IO client, connection badges & REST resync on reconnect | Frontend | Not Started | P4-05, P5-01 | Handles offline/reconnecting states |
+
+---
+
+## Phase 6: Smart Return-Time Prediction
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P6-01 | Implement duration sample recording & outlier filtering | Backend | Not Started | P5-01 | Feeds dynamic estimation |
+| P6-02 | Implement dynamic return-window engine & zero-counter handling | Backend | Not Started | P6-01 | Never emits exact wait promise |
+| P6-03 | Implement `travel_time_buffer_minutes` update & return-prompt cue | Full-stack | Not Started | P6-02 | Does not alter queue position |
+| P6-04 | Implement automated & staff-triggered `DELAY_ALERT` notifications | Full-stack | Not Started | P6-02 | Respects delay alert threshold |
+
+---
+
+## Phase 7: Physical Return Verification
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P7-01 | Implement `ARRIVAL_VERIFICATION` QR endpoint with strict checks | Backend | Not Started | P5-01 | Same establishment + valid status |
+| P7-02 | Implement Customer second-QR scanner flow from tracking page | Frontend | Not Started | P7-01 | Idempotent rescan UX |
+| P7-03 | Implement audited manual staff arrival-verification override | Full-stack | Not Started | P7-01 | Requires reason + history log |
+
+---
+
+## Phase 8: Staff and Admin Dashboards
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P8-01 | Build Staff live queue console, counter status controls & walk-in assist | Full-stack | Not Started | P7-03 | Atomic Call Next |
+| P8-02 | Implement absence grace highlight, missed-turn policies & re-queue actions | Full-stack | Not Started | P8-01 | Configurable per service |
+| P8-03 | Implement emergency/priority elevation with mandatory reason & audit log | Full-stack | Not Started | P8-01 | Triggers window recalculation |
+| P8-04 | Build Admin CRUD (establishments, departments, services, counters, staff, settings) | Full-stack | Not Started | P3-04 | Soft deactivation |
+| P8-05 | Build Admin QR code lifecycle management & print-ready poster view | Full-stack | Not Started | P4-01, P8-04 | Distinct Step 1 vs Step 2 posters |
+| P8-06 | Build Admin analytics dashboard & priority audit viewer | Full-stack | Not Started | P6-02, P8-03, P8-04 | Includes return-window accuracy |
+
+---
+
+## Phase 9: Testing and Security
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P9-01 | Confirm automated test runner(s) (PD-005) | Decision | Not Started | Phase 8 | Candidate: built-in `node:test` |
+| P9-02 | Implement unit, integration, concurrency & RBAC tests in `tests/` | Testing | Not Started | P9-01 | Scenarios from `docs/TESTING.md` |
+| P9-03 | Execute security hardening, accessibility pass & real-device QR checks | QA | Not Started | P9-02 | Android Chrome + iOS Safari HTTPS |
+
+---
+
+## Phase 10: Deployment and Final Documentation
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P10-01 | Confirm hosting provider with persistent disk & HTTPS (PD-006) | Decision | Not Started | Phase 9 | Must support single-writer SQLite |
+| P10-02 | Deploy production build, configure env vars & test backups/restore | DevOps | Not Started | P10-01 | Smoke-test camera + WSS |
+| P10-03 | Finalize documentation, screenshots, `CHANGELOG.md` & release tag | Docs | Not Started | P10-02 | Update `HANDOFF.md` |
