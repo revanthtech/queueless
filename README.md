@@ -10,11 +10,11 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 3 — Backend and database (**Completed**)
-- **Frontend (`client/`):** Active Vite + React (JavaScript) + React Router + Tailwind CSS v4 + Lucide React foundation with role-isolated Customer, Staff, and Admin portals (demo preview data only; zero API calls wired yet)
-- **Backend (`server/`):** Express (`^4.21.2`) + built-in `node:sqlite` (`DatabaseSync`, 14 domain tables + `schema_migrations`, `WAL`, FK enforced) + `HttpOnly` SQLite cookie sessions + built-in `node:crypto` `scrypt` password hashing + login rate limiting + CSRF origin checks + RBAC & single-establishment scoping
-- **Tests (`tests/`):** `19/19` automated `node:test` server tests passing
-- **Next Phase:** Phase 4 — Customer registration and QR tokens (awaiting `PD-004` QR code generation choice)
+- **Phase:** Phase 4 — Customer registration and QR tokens (**Completed**)
+- **Frontend (`client/`):** Vite + React (JavaScript) + React Router + Tailwind CSS v4 + Lucide React + lazy-loaded `html5-qrcode` scanner with manual fallback, `/register`, `/verify-arrival/:qrToken`, and live server-backed token view `/customer/token/:trackingToken` (Phase 2 demo portals preserved on `/customer`, `/staff`, `/admin`)
+- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables + `schema_migrations`) + `qrcode` (SVG/data URL generation) + `HttpOnly` cookie sessions + `scrypt` + dual-QR validation + atomic daily token sequences & idempotency + server-validated arrival verification
+- **Tests (`tests/`):** `26/26` automated `node:test` server tests passing + `15/15` SSR routes verified
+- **Next Phase:** Phase 5 — Live queue tracking (Socket.IO real-time updates)
 
 ---
 
@@ -115,8 +115,8 @@ QueueLess/
 1. **Phase 1:** Project foundation and documentation *(Completed)*
 2. **Phase 2:** Frontend foundation and UI *(Completed & refined)*
 3. **Phase 3:** Backend and database *(Completed)*
-4. **Phase 4:** Customer registration and QR tokens *(Not Started — next)*
-5. **Phase 5:** Live queue tracking *(Not Started)*
+4. **Phase 4:** Customer registration and QR tokens *(Completed)*
+5. **Phase 5:** Live queue tracking *(Not Started — next)*
 6. **Phase 6:** Smart return-time prediction *(Not Started)*
 7. **Phase 7:** Physical return verification *(Not Started)*
 8. **Phase 8:** Staff and admin dashboards *(Not Started)*

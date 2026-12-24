@@ -6,29 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased]
+## [0.4.0-alpha] — 2026-12-24
 
-### Added — Phase 4 Milestone P4-04: QR Scanner & Customer Registration Flow
+### Added — Phase 4: Customer Registration & QR Tokens (Complete)
 
-- Added Vite `/api` proxy, `apiClient.js`, `qrInput.js`, lazy-loaded `html5-qrcode` `QrScanner.jsx` (with camera troubleshooting & manual fallback), and `RegisterPage.jsx` (`/register`, `/register/:qrToken`).
-- Added `Scan Entry QR` CTA on `LandingPage.jsx` and `formatIsoTimeLocal` helper.
+- **P4-01:** Recorded `ADR-016` (`PD-004` resolved); installed `qrcode` (`server/`) and `html5-qrcode` (`client/`), both `0` vulnerabilities.
+- **P4-02:** Added `returnWindow.js`, `serviceRepository.js`, `qrRepository.js`, `qrService.js`, `qrController.js`, `qrRoutes.js` — opaque SVG/data URL QR generation (zero PII/numeric IDs), strict shared validator (`REGISTRATION` vs `ARRIVAL_VERIFICATION`), public `GET /api/v1/public/qr/:qrToken`, and Admin QR CRUD/rotate/revoke endpoints.
+- **P4-03:** Added `tokenRepository.js`, `queueService.js`, `tokenController.js`, `tokenRoutes.js` — atomic daily token sequences (`BEGIN IMMEDIATE`), `idempotency_key` deduplication, `NORMAL`-only public priority, buffer clamping, private `tracking_token` fetch, and server-validated idempotent `verify-arrival`.
+- **P4-04:** Added Vite `/api` proxy, `apiClient.js`, `qrInput.js`, lazy-loaded `QrScanner.jsx` (`html5-qrcode` + camera troubleshooting + manual fallback), and `RegisterPage.jsx` (`/register`, `/register/:qrToken`).
+- **P4-05:** Added real server-backed `LiveTokenPage.jsx` (`/customer/token/:trackingToken`, `/customer/track/:trackingToken`) and `VerifyArrivalPage.jsx` (`/verify-arrival/:qrToken`).
 
-### Added — Phase 4 Milestone P4-03: Atomic Token Issuance & Arrival Verification APIs
+### Verified
 
-- Added `tokenRepository.js`, `queueService.js`, `tokenController.js`, and `tokenRoutes.js` (`POST /api/v1/public/tokens`, `GET /api/v1/public/tokens/:trackingToken`, `POST /api/v1/public/tokens/:trackingToken/verify-arrival`).
-- Enforced atomic daily token sequences, idempotency deduplication, `NORMAL`-only public priority, travel-buffer clamping, strict dual-QR & same-establishment validation, and idempotent arrival verification.
-- Added `tests/server/p4-03-tokens.test.js` (`26/26` server tests passing).
-
-### Added — Phase 4 Milestone P4-02: QR Generation & Validation APIs
-
-- Added `server/src/utils/returnWindow.js`, `serviceRepository.js`, `qrRepository.js`, `qrService.js` (`qrcode` SVG/data URL rendering of opaque URLs — zero PII/numeric IDs), `qrController.js`, and `qrRoutes.js`.
-- Added public `GET /api/v1/public/qr/:qrToken` (validates `REGISTRATION`, returns wait *ranges*) and Admin `GET/POST /api/v1/admin/qr-codes`, `POST /:id/rotate`, `PATCH /:id/revoke`.
-- Added `tests/server/p4-02-qr.test.js` (`22/22` server tests passing).
-
-### Added — Phase 4 Milestone P4-01: QR Generation & Scanning Packages
-
-- Recorded `ADR-016` (`PD-004` resolved): `qrcode` (SVG / data URL generation) in `server/` and `html5-qrcode` (mobile camera scanning) in `client/`.
-- Installed `qrcode` (`server/`, 0 vulnerabilities) and `html5-qrcode` (`client/`, 0 vulnerabilities).
+- `npm.cmd --prefix server test` (`node:test`): **26/26 passed**.
+- `npm.cmd --prefix client run build`: **Passed** (`15.24s`, `1703` modules).
+- `verify-phase4.mjs` (SSR): **15/15 routes rendered**, `extractQrToken` and role-isolation checks passed.
 
 ---
 

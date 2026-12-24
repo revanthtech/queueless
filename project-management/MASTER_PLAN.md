@@ -12,7 +12,7 @@
 | 1 | Project foundation and documentation | Establish IDE-agnostic structure, rules, architecture, specs, and tracking docs | Completed |
 | 2 | Frontend foundation and UI | Scaffold React + Tailwind CSS app shell, design tokens, and core accessible UI layouts | Completed |
 | 3 | Backend and database | Scaffold Express API, SQLite schema/migrations, auth/RBAC, health & seed setup | Completed |
-| 4 | Customer registration and QR tokens | Implement `REGISTRATION` QR validation, service selection, atomic token generation | Not Started |
+| 4 | Customer registration and QR tokens | Implement `REGISTRATION` QR validation, service selection, atomic token generation | Completed |
 | 5 | Live queue tracking | Integrate Socket.IO rooms, live customer token view, reconnection resync, connection UI | Not Started |
 | 6 | Smart return-time prediction | Implement dynamic duration rolling estimate, window spread, travel-time buffer, delay alerts | Not Started |
 | 7 | Physical return verification | Implement second `ARRIVAL_VERIFICATION` QR flow, camera scanning, manual staff override | Not Started |

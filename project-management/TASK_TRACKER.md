@@ -53,7 +53,7 @@
 | P4-02 | Implement `REGISTRATION` QR validation & service listing API | Backend | Completed | P3-03 | `qrcode` SVG/data URL gen, opaque URLs, Admin QR lifecycle (`POST`/`GET`/`rotate`/`revoke`), public `GET /api/v1/public/qr/:qrToken`, 22/22 server tests passing |
 | P4-03 | Implement atomic daily token sequence & idempotent token issuance API | Backend | Completed | P4-02 | `BEGIN IMMEDIATE` sequence, `idempotency_key` dedupe, private tracking fetch, server-validated `verify-arrival`, 26/26 server tests passing |
 | P4-04 | Build `html5-qrcode` registration scanner, fallbacks & service selection UI | Frontend | Completed | P2-04, P4-02 | Dynamic `html5-qrcode` chunk, manual fallback, `/register` + `/register/:qrToken`, Vite `/api` proxy; build & SSR regression passed |
-| P4-05 | Build Customer Digital Token Card view | Frontend | Not Started | P4-03, P4-04 | Displays `tracking_token` session |
+| P4-05 | Build Customer Digital Token Card view | Frontend | Completed | P4-03, P4-04 | Real server-backed `LiveTokenPage` (`/customer/token/:trackingToken` & `/customer/track/:trackingToken`) + native-camera `VerifyArrivalPage` (`/verify-arrival/:qrToken`); 26/26 server tests, build & 15/15 SSR routes passed |
 
 ---
 

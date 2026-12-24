@@ -6,6 +6,8 @@ import { CustomerDashboardPage } from '../pages/customer/CustomerDashboardPage';
 import { QueueTrackingPage } from '../pages/customer/QueueTrackingPage';
 import { TokenDetailsPage } from '../pages/customer/TokenDetailsPage';
 import { RegisterPage } from '../pages/customer/RegisterPage';
+import { LiveTokenPage } from '../pages/customer/LiveTokenPage';
+import { VerifyArrivalPage } from '../pages/customer/VerifyArrivalPage';
 import { StaffDashboardPage } from '../pages/staff/StaffDashboardPage';
 import { QueueManagementPage } from '../pages/staff/QueueManagementPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
@@ -44,11 +46,14 @@ export function AppRoutes() {
       <Route path="/how-it-works" element={<HowItWorksPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/register/:qrToken" element={<RegisterPage />} />
+      <Route path="/verify-arrival/:qrToken" element={<VerifyArrivalPage />} />
 
       {/* Customer */}
       <Route path="/customer" element={<CustomerDashboardPage />} />
       <Route path="/customer/track" element={<QueueTrackingPage />} />
+      <Route path="/customer/track/:trackingToken" element={<LiveTokenPage />} />
       <Route path="/customer/token" element={<TokenDetailsPage />} />
+      <Route path="/customer/token/:trackingToken" element={<LiveTokenPage />} />
 
       {/* Staff */}
       <Route path="/staff" element={<StaffDashboardPage />} />

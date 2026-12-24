@@ -4,6 +4,21 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 4 Milestone P4-05: Live Digital Token Card & Arrival Verification UI
+
+- **Summary:** Completed Phase 4 with server-backed Customer Digital Token Card (`LiveTokenPage.jsx`) and native-camera Arrival Verification route (`VerifyArrivalPage.jsx`), preserving the Phase 2 demo portals intact.
+- **Files Created / Updated:**
+  - `client/src/pages/customer/LiveTokenPage.jsx` (`/customer/token/:trackingToken`, `/customer/track/:trackingToken` — fetches authoritative token state, displays range-only return window, copyable private link, manual refresh, notifications, and inline `ARRIVAL_VERIFICATION` QR scanner with strict server approval)
+  - `client/src/pages/customer/VerifyArrivalPage.jsx` (`/verify-arrival/:qrToken` — supports direct native phone camera scans, links desk QR to active tracking token on server)
+  - Updated `client/src/routes/AppRoutes.jsx`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **26/26 passed** (`4624.22ms`).
+  - `npm.cmd --prefix client run build`: **Passed** (`15.24s`, `1703` modules, `html5-qrcode` lazy-chunked).
+  - `verify-phase4.mjs` (SSR): **15/15 routes rendered cleanly** + `extractQrToken` + role-isolation assertions passed.
+- **Not Verified Automatically:** Physical mobile camera scanning over HTTPS (`ENV-002`) and automated Chrome DevTools click checks (`ENV-004`).
+
+---
+
 ## 2026-12-24 — Phase 4 Milestone P4-04: QR Scanner & Customer Registration UI
 
 - **Summary:** Built the mobile-first `html5-qrcode` scanner component with accessible camera-permission troubleshooting and manual code/URL fallback, Vite `/api` proxy, API client wrapper, and customer `/register` + `/register/:qrToken` flow.
