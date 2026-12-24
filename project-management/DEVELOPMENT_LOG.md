@@ -4,6 +4,26 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 3 Milestone P3-04: Authentication, RBAC, Rate Limiting & Seed
+
+- **Summary:** Completed Phase 3 backend authentication, authorization, session security, opt-in dev seeding, and automated test coverage using zero additional npm dependencies.
+- **Files Created / Updated:**
+  - `server/src/services/passwordService.js` (`node:crypto` `scrypt`, `N=16384, r=8, p=1`, random 16-byte salt, `timingSafeEqual`)
+  - `server/src/services/authService.js` (random 32-byte token, SHA-256 `token_hash` stored in SQLite, session expiry + pruning, inactive user/establishment rejection, dummy timing-equalizer check)
+  - `server/src/utils/cookies.js` (`HttpOnly`, `SameSite=Lax`, `Secure` in production)
+  - `server/src/middleware/rateLimit.js` (sliding-window IP+email limiter returning `429` + `Retry-After`)
+  - `server/src/middleware/auth.js` (`attachSession`, `requireAuth`, `requireRole`, `requireEstablishmentScope` enforcing `ADR-015`)
+  - `server/src/controllers/authController.js`, `server/src/routes/authRoutes.js` (`POST /login`, `POST /logout`, `GET /me`)
+  - Updated `server/src/routes/index.js`, `server/src/app.js`, `server/src/server.js`
+  - Added `server/src/db/seed.js` (opt-in idempotent dev seed refusing placeholder passwords and production execution)
+  - Added `tests/server/p3-04-auth.test.js`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **19/19 passed** (`3107.09ms`) covering health, security headers, CORS, CSRF, JSON/error hygiene, migrations/constraints/transactions/cascade, `scrypt` hashing, full cookie session lifecycle, hashed DB storage, expiry pruning, generic `401` responses, login rate limiting `429`, RBAC & single-establishment scoping (`401`/`403`), and production `Secure` cookie flag.
+  - Seed script check: verified placeholder password rejection and idempotency (2 unique users, single establishment).
+  - `npm.cmd --prefix client run build`: **Passed** (`6.44s`) — frontend remains green.
+
+---
+
 ## 2026-12-24 — Phase 3 Milestone P3-03: SQLite Schema, Transactions & Repositories
 
 - **Summary:** Implemented the built-in `node:sqlite` (`DatabaseSync`) adapter, idempotent schema migrations matching all 14 domain tables (+ `schema_migrations`), short `BEGIN IMMEDIATE` transaction helper with clean rollback, parameterized repositories, live SQLite connectivity check in `/api/v1/health`, and DB integrity tests.

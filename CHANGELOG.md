@@ -6,25 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased]
+## [0.3.0-alpha] — 2026-12-24
 
-### Added — Phase 3 Milestone P3-03: SQLite Schema & Repositories
+### Added — Phase 3: Backend and Database (Complete)
 
-- Implemented `server/src/db/client.js` (`node:sqlite` `DatabaseSync`, `WAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `BEGIN IMMEDIATE` transaction helper with rollback) and `server/src/db/migrate.js` (14 domain tables + `schema_migrations`, idempotent).
-- Added parameterized repositories: `healthRepository.js`, `establishmentRepository.js`, `userRepository.js`, `sessionRepository.js`.
-- Wired live SQLite health ping and graceful shutdown DB close in `server/src/server.js`.
-- Added automated DB integrity tests in `tests/server/p3-03-database.test.js` (12/12 server tests passing).
+- **P3-01:** Recorded `ADR-013` (`node:sqlite` `DatabaseSync`), `ADR-014` (`HttpOnly` SQLite cookie sessions + `node:crypto` `scrypt`), and `ADR-015` (single-establishment Staff/Admin scoping in v1). Documented `sessions` table.
+- **P3-02:** Express (`^4.21.2`) server foundation, `.env.example`, startup config validation, security headers (`camera=(self)`), strict CORS allowlist, CSRF origin check, request logger, safe JSON error envelope, graceful shutdown, and `GET /api/v1/health`.
+- **P3-03:** SQLite `DatabaseSync` adapter (`WAL`, `foreign_keys = ON`, `busy_timeout = 5000`), short `BEGIN IMMEDIATE` transaction helper with rollback, idempotent `001_initial_schema` migration (14 domain tables + `schema_migrations`), parameterized repositories, and live health ping.
+- **P3-04:** `scrypt` password hashing with `timingSafeEqual`, `HttpOnly` SQLite cookie sessions (SHA-256 hashed tokens only), expiry pruning, login rate limiting (`429` + `Retry-After`), RBAC & single-establishment scoping middleware, auth routes (`POST /login`, `POST /logout`, `GET /me`), and opt-in idempotent `db/seed.js`.
 
-### Added — Phase 3 Milestone P3-02: Express Server Foundation
+### Verified
 
-- Scaffolded `server/` (`express@^4.21.2`, 0 vulnerabilities) with `.env.example`, startup config validation (`env.js`), security headers, strict CORS allowlist, CSRF origin check, structured request logging, centralized safe JSON error envelope, graceful shutdown, and `GET /api/v1/health`.
-- Added automated `node:test` suite in `tests/server/p3-02-health.test.js` (7/7 passing).
-
-### Added — Phase 3 Milestone P3-01: Architecture Decisions
-
-- Recorded approved backend decisions in `docs/TECHNICAL_DECISIONS.md`: `ADR-013` (`node:sqlite` `DatabaseSync`), `ADR-014` (`HttpOnly` SQLite cookie sessions + `node:crypto` `scrypt`), and `ADR-015` (single-establishment Staff/Admin scoping in v1).
-- Documented the `sessions` table (hashed tokens only) in `docs/DATABASE_DESIGN.md` and updated auth contract in `docs/API_DOCUMENTATION.md`.
-- Marked `PD-002`, `PD-003`, `UA-002`, `UA-003`, `UA-006`, and `P3-01` resolved/completed.
+- `npm.cmd --prefix server test` (`node:test`): **19/19 passed** (`3107.09ms`).
+- `db:migrate` verified on file-backed SQLite DB; `seedDatabase` verified placeholder rejection + idempotency.
+- `npm.cmd --prefix client run build`: **Passed** (`6.44s`).
 
 ---
 

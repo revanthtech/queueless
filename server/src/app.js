@@ -2,6 +2,7 @@ import express from 'express';
 import { securityHeaders } from './middleware/securityHeaders.js';
 import { corsMiddleware } from './middleware/cors.js';
 import { csrfOriginCheck } from './middleware/csrfOriginCheck.js';
+import { attachSession } from './middleware/auth.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import { createApiRouter } from './routes/index.js';
@@ -22,8 +23,16 @@ export function createApp(config, options = {}) {
   app.use(requestLogger(config));
   app.use(express.json({ limit: '100kb' }));
   app.use(csrfOriginCheck(config));
+  app.use(attachSession({ config, authService: options.authService }));
 
-  app.use('/api/v1', createApiRouter({ checkDb: options.checkDb }));
+  app.use(
+    '/api/v1',
+    createApiRouter({
+      config,
+      checkDb: options.checkDb,
+      authService: options.authService,
+    }),
+  );
 
   if (typeof options.registerTestRoutes === 'function') {
     options.registerTestRoutes(app);

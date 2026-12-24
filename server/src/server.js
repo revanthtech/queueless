@@ -3,6 +3,9 @@ import { loadConfig } from './config/env.js';
 import { openDatabase, closeDatabase } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { createHealthRepository } from './repositories/healthRepository.js';
+import { createUserRepository } from './repositories/userRepository.js';
+import { createSessionRepository } from './repositories/sessionRepository.js';
+import { createAuthService } from './services/authService.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
@@ -13,8 +16,13 @@ if (appliedMigrations.length > 0) {
 }
 
 const healthRepo = createHealthRepository(db);
+const userRepo = createUserRepository(db);
+const sessionRepo = createSessionRepository(db);
+const authService = createAuthService({ config, userRepo, sessionRepo });
+
 const app = createApp(config, {
   checkDb: () => healthRepo.ping(),
+  authService,
 });
 const server = http.createServer(app);
 

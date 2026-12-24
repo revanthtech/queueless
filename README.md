@@ -10,10 +10,11 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 2 — Frontend foundation and UI (**Completed & refined**)
-- **Frontend (`client/`):** Active Vite + React (JavaScript) + React Router + Tailwind CSS v4 + Lucide React foundation with role-isolated Customer, Staff, and Admin portals (demo preview data only; zero fake API calls)
-- **Backend / Tests:** Not started (`server/` and `tests/` remain empty)
-- **Next Phase:** Phase 3 — Backend and database (awaiting `PD-002` SQLite driver and `PD-003` auth strategy approvals)
+- **Phase:** Phase 3 — Backend and database (**Completed**)
+- **Frontend (`client/`):** Active Vite + React (JavaScript) + React Router + Tailwind CSS v4 + Lucide React foundation with role-isolated Customer, Staff, and Admin portals (demo preview data only; zero API calls wired yet)
+- **Backend (`server/`):** Express (`^4.21.2`) + built-in `node:sqlite` (`DatabaseSync`, 14 domain tables + `schema_migrations`, `WAL`, FK enforced) + `HttpOnly` SQLite cookie sessions + built-in `node:crypto` `scrypt` password hashing + login rate limiting + CSRF origin checks + RBAC & single-establishment scoping
+- **Tests (`tests/`):** `19/19` automated `node:test` server tests passing
+- **Next Phase:** Phase 4 — Customer registration and QR tokens (awaiting `PD-004` QR code generation choice)
 
 ---
 
@@ -80,8 +81,8 @@ QueueLess/
 │   ├── KNOWN_ISSUES.md
 │   └── HANDOFF.md
 ├── client/                    # React + Vite + Tailwind CSS v4 frontend (Phase 2 complete)
-├── server/                    # Planned Node.js/Express backend (empty)
-└── tests/                     # Planned automated test suites (empty)
+├── server/                    # Node.js/Express + node:sqlite backend (Phase 3 complete)
+└── tests/                     # Automated node:test suites (Phase 3: 19/19 passing)
 ```
 
 ---
@@ -113,8 +114,8 @@ QueueLess/
 
 1. **Phase 1:** Project foundation and documentation *(Completed)*
 2. **Phase 2:** Frontend foundation and UI *(Completed & refined)*
-3. **Phase 3:** Backend and database *(Not Started — next)*
-4. **Phase 4:** Customer registration and QR tokens *(Not Started)*
+3. **Phase 3:** Backend and database *(Completed)*
+4. **Phase 4:** Customer registration and QR tokens *(Not Started — next)*
 5. **Phase 5:** Live queue tracking *(Not Started)*
 6. **Phase 6:** Smart return-time prediction *(Not Started)*
 7. **Phase 7:** Physical return verification *(Not Started)*
