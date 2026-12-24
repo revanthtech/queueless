@@ -123,6 +123,11 @@ if (isDirectRun) {
   try {
     const args = parseArgs(process.argv.slice(2));
     const config = loadConfig();
+    if (!args.target && config.isRemoteDatabase) {
+      throw new Error(
+        'Local file restore is only for local SQLite databases. To transfer local data into Turso safely, use `npm run db:sync`.',
+      );
+    }
     const result = await restoreBackup({
       backupPath: args.from,
       targetPath: args.target || config.databasePath,

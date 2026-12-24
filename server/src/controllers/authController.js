@@ -21,16 +21,20 @@ export function createAuthController({ config, authService }) {
       }
     },
 
-    logout(req, res) {
-      const cookies = parseCookies(req.headers.cookie);
-      const rawToken = cookies[config.sessionCookieName] || req.sessionToken;
-      if (rawToken) {
-        authService.logout(rawToken);
+    async logout(req, res, next) {
+      try {
+        const cookies = parseCookies(req.headers.cookie);
+        const rawToken = cookies[config.sessionCookieName] || req.sessionToken;
+        if (rawToken) {
+          await authService.logout(rawToken);
+        }
+        res.setHeader('Set-Cookie', buildClearSessionCookie(config));
+        return res.status(200).json({
+          data: { logged_out: true },
+        });
+      } catch (err) {
+        return next(err);
       }
-      res.setHeader('Set-Cookie', buildClearSessionCookie(config));
-      return res.status(200).json({
-        data: { logged_out: true },
-      });
     },
 
     me(req, res) {

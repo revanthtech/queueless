@@ -59,8 +59,8 @@ function emitWithAck(socket, eventName, payload = {}) {
 }
 
 async function setupPredictionEnv() {
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
   const now = new Date('2026-12-24T10:00:00.000Z');
   const nowIso = now.toISOString();
 
@@ -72,29 +72,20 @@ async function setupPredictionEnv() {
   const tokenRepo = createTokenRepository(db);
   const predictionRepo = createPredictionRepository(db);
 
-  const estA = estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'UTC', now: nowIso });
-  const estB = estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'UTC', now: nowIso });
+  const estA = await estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'UTC', now: nowIso });
+  const estB = await estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'UTC', now: nowIso });
 
-  const deptA = Number(
-    db.prepare('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(estA.id, 'General', nowIso, nowIso).lastInsertRowid,
-  );
-  const svcA = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(deptA, 'Consult', 'OPD', 10, nowIso, nowIso).lastInsertRowid,
-  );
-  const svcZero = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
-      .run(deptA, 'No Counter Service', 'NOC', 10, nowIso, nowIso).lastInsertRowid,
-  );
-  db.prepare("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)").run(svcA, nowIso);
-  db.prepare('INSERT INTO queue_settings (establishment_id, service_id, min_window_spread_minutes, max_window_spread_minutes, max_travel_buffer_minutes, delay_alert_threshold_minutes, updated_at) VALUES (?, NULL, 10, 30, 30, 10, ?)').run(estA.id, nowIso);
+  const deptA = (await db.run('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [estA.id, 'General', nowIso, nowIso])).lastInsertRowid;
+  const svcA = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [deptA, 'Consult', 'OPD', 10, nowIso, nowIso])).lastInsertRowid;
+  const svcZero = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)', [deptA, 'No Counter Service', 'NOC', 10, nowIso, nowIso])).lastInsertRowid;
+  await db.run("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)", [svcA, nowIso]);
+  await db.run('INSERT INTO queue_settings (establishment_id, service_id, min_window_spread_minutes, max_window_spread_minutes, max_travel_buffer_minutes, delay_alert_threshold_minutes, updated_at) VALUES (?, NULL, 10, 30, 30, 10, ?)', [estA.id, nowIso]);
 
-  const regQrA = qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_pred_a_00001', qrType: 'REGISTRATION', label: 'Main Gate', now: nowIso });
+  const regQrA = await qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_pred_a_00001', qrType: 'REGISTRATION', label: 'Main Gate', now: nowIso });
 
   const pwHash = await hashPassword('StrongPass!2026');
-  userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
-  userRepo.create({ publicId: 'usr_stf_b', establishmentId: estB.id, fullName: 'Staff B', email: 'staff@b.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
+  await userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
+  await userRepo.create({ publicId: 'usr_stf_b', establishmentId: estB.id, fullName: 'Staff B', email: 'staff@b.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
 
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -122,7 +113,7 @@ async function setupPredictionEnv() {
     nowFn: () => now,
   });
 
-  const app = createApp(config, { checkDb: () => true, authService, qrService, queueService });
+  const app = createApp(config, { checkDb: async () => true, authService, qrService, queueService });
   const server = http.createServer(app);
   const realtime = createSocketServer({
     httpServer: server,
@@ -157,6 +148,7 @@ async function setupPredictionEnv() {
     queueService,
     loginCookie,
     close: async () => {
+      server.closeAllConnections?.();
       await realtime.close();
       await new Promise((resolve) => server.close(resolve));
       closeDatabase(db);
@@ -168,14 +160,14 @@ test('Outlier filtering rejects invalid samples and extreme 3-hour unclosed tick
   const normal = [540, 600, 620, 580, 610, 590];
   assert.equal(isDurationSampleOutlier(0, normal, 10), true);
   assert.equal(isDurationSampleOutlier(-120, normal, 10), true);
-  assert.equal(isDurationSampleOutlier(10800, normal, 10), true); // 3 hours
-  assert.equal(isDurationSampleOutlier(10, normal, 10), true);    // 10s glitch
-  assert.equal(isDurationSampleOutlier(605, normal, 10), false);  // normal ~10m
+  assert.equal(isDurationSampleOutlier(10800, normal, 10), true);
+  assert.equal(isDurationSampleOutlier(10, normal, 10), true);
+  assert.equal(isDurationSampleOutlier(605, normal, 10), false);
 
   const est = estimateServiceDuration({
     samples: [
       ...normal.map((s) => ({ duration_seconds: s, is_outlier: 0 })),
-      { duration_seconds: 14400, is_outlier: 0 }, // raw abnormal sample still defensively excluded
+      { duration_seconds: 14400, is_outlier: 0 },
     ],
     defaultServiceMinutes: 10,
   });
@@ -265,10 +257,10 @@ test('Hysteresis ignores < 5 min fluctuations and delay alert avoids duplicates'
 test('PATCH preferences updates travel buffer without altering queue order and clamps bounds', async () => {
   const env = await setupPredictionEnv();
   try {
-    const t1 = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
-    const t2 = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
+    const t1 = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const t2 = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
 
-    const orderBefore = env.db.prepare('SELECT queue_order_key FROM queue_tokens WHERE tracking_token = ?').get(t2.tracking_token).queue_order_key;
+    const orderBefore = (await env.db.get('SELECT queue_order_key FROM queue_tokens WHERE tracking_token = ?', [t2.tracking_token])).queue_order_key;
 
     const res = await fetch(`${env.baseUrl}/api/v1/public/tokens/${t2.tracking_token}/preferences`, {
       method: 'PATCH',
@@ -277,16 +269,15 @@ test('PATCH preferences updates travel buffer without altering queue order and c
     });
     assert.equal(res.status, 200);
     const updated = (await res.json()).data;
-    assert.equal(updated.travel_time_buffer_minutes, 30); // clamped
-    assert.equal(updated.priority_level, 'NORMAL'); // ignored spoof
+    assert.equal(updated.travel_time_buffer_minutes, 30);
+    assert.equal(updated.priority_level, 'NORMAL');
     assert.equal(updated.tokens_ahead, 1);
-    const orderAfter = env.db.prepare('SELECT queue_order_key FROM queue_tokens WHERE tracking_token = ?').get(t2.tracking_token).queue_order_key;
+    const orderAfter = (await env.db.get('SELECT queue_order_key FROM queue_tokens WHERE tracking_token = ?', [t2.tracking_token])).queue_order_key;
     assert.equal(orderAfter, orderBefore);
     const promptDiff = (new Date(updated.estimated_return_window_start) - new Date(updated.recommended_return_prompt_at)) / 60000;
     assert.equal(promptDiff, 30);
 
-    // Zero-counter service returns null return windows safely
-    const zeroTok = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcZero }).token;
+    const zeroTok = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcZero })).token;
     assert.equal(zeroTok.estimated_return_window_start, null);
     assert.equal(zeroTok.estimated_return_window_end, null);
     assert.ok(t1.token_code);
@@ -299,7 +290,7 @@ test('Staff delay broadcasts DELAY_ALERT via Socket.IO, deduplicates repeats, an
   const env = await setupPredictionEnv();
   const sockets = [];
   try {
-    const t1 = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
+    const t1 = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
     const staffACookie = await env.loginCookie('staff@a.local');
     const staffBCookie = await env.loginCookie('staff@b.local');
 
@@ -308,7 +299,6 @@ test('Staff delay broadcasts DELAY_ALERT via Socket.IO, deduplicates repeats, an
     await waitForEvent(custSock, 'connect');
     assert.equal((await emitWithAck(custSock, 'join:token', { tracking_token: t1.tracking_token })).ok, true);
 
-    // Unauthenticated & cross-establishment staff denied
     const unauth = await fetch(`${env.baseUrl}/api/v1/staff/services/${env.svcA}/delay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -323,7 +313,6 @@ test('Staff delay broadcasts DELAY_ALERT via Socket.IO, deduplicates repeats, an
     });
     assert.equal(crossEst.status, 403);
 
-    // Authorized Staff A applies 25-min delay
     const alertPromise = waitForEvent(custSock, 'notification:created');
     const delayRes = await fetch(`${env.baseUrl}/api/v1/staff/services/${env.svcA}/delay`, {
       method: 'POST',
@@ -338,7 +327,6 @@ test('Staff delay broadcasts DELAY_ALERT via Socket.IO, deduplicates repeats, an
     assert.equal(alert.notification_type, 'DELAY_ALERT');
     assert.match(alert.message, /Emergency case ahead/);
 
-    // Repeating identical delay emits ZERO duplicate DELAY_ALERT rows
     const repeatRes = await fetch(`${env.baseUrl}/api/v1/staff/services/${env.svcA}/delay`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffACookie },
@@ -347,7 +335,7 @@ test('Staff delay broadcasts DELAY_ALERT via Socket.IO, deduplicates repeats, an
     assert.equal(repeatRes.status, 200);
     assert.equal((await repeatRes.json()).data.alerts_sent, 0);
     assert.equal(
-      env.db.prepare("SELECT COUNT(*) AS c FROM notifications WHERE notification_type = 'DELAY_ALERT'").get().c,
+      (await env.db.get("SELECT COUNT(*) AS c FROM notifications WHERE notification_type = 'DELAY_ALERT'")).c,
       1,
     );
   } finally {
@@ -360,12 +348,11 @@ test('Priority elevation requires reason_category, logs audit trail, recalculate
   const env = await setupPredictionEnv();
   const sockets = [];
   try {
-    const t1 = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
-    const t2 = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
-    const t2Row = env.db.prepare('SELECT public_id, estimated_return_window_start FROM queue_tokens WHERE tracking_token = ?').get(t2.tracking_token);
+    const t1 = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const t2 = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const t2Row = await env.db.get('SELECT public_id, estimated_return_window_start FROM queue_tokens WHERE tracking_token = ?', [t2.tracking_token]);
     const staffACookie = await env.loginCookie('staff@a.local');
 
-    // Missing reason rejected
     const badRes = await fetch(`${env.baseUrl}/api/v1/staff/tokens/${t2Row.public_id}/priority`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffACookie },
@@ -397,15 +384,13 @@ test('Priority elevation requires reason_category, logs audit trail, recalculate
     assert.equal(prioAlert.new_priority, 'EMERGENCY');
     assert.equal(prioAlert.reason_category, 'MEDICAL_EMERGENCY');
 
-    // Immutable audit row recorded
-    const audit = env.db.prepare('SELECT * FROM priority_audit_logs').all();
+    const audit = await env.db.all('SELECT * FROM priority_audit_logs');
     assert.equal(audit.length, 1);
     assert.equal(audit[0].previous_priority, 'NORMAL');
     assert.equal(audit[0].new_priority, 'EMERGENCY');
 
-    // t2 now ahead of t1
-    const refreshedT1 = env.queueService.getCustomerToken(t1.tracking_token);
-    const refreshedT2 = env.queueService.getCustomerToken(t2.tracking_token);
+    const refreshedT1 = await env.queueService.getCustomerToken(t1.tracking_token);
+    const refreshedT2 = await env.queueService.getCustomerToken(t2.tracking_token);
     assert.equal(refreshedT2.tokens_ahead, 0);
     assert.equal(refreshedT1.tokens_ahead, 1);
   } finally {

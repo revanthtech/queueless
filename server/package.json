@@ -9,10 +9,12 @@
     "test": "node --test --test-timeout=15000 ../tests/server/*.test.js",
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
+    "db:sync": "node src/db/syncToTurso.js",
     "db:backup": "node src/db/backup.js",
     "db:restore": "node src/db/restore.js"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "express": "^4.21.2",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.4"

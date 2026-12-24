@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { io as ioClient } from '../../client/node_modules/socket.io-client/build/esm/index.js';
 import { loadConfig } from '../../server/src/config/env.js';
-import { openDatabase, closeDatabase } from '../../server/src/db/client.js';
+import { openDatabase as openLegacySqlite, closeDatabase as closeLegacySqlite } from '../../server/src/db/client.js';
+import { DatabaseSync } from 'node:sqlite';
 import { runMigrations } from '../../server/src/db/migrate.js';
 import { createOnlineBackup, verifySqliteIntegrity } from '../../server/src/db/backup.js';
 import { restoreBackup } from '../../server/src/db/restore.js';
@@ -67,8 +68,8 @@ test('P10 Static Serving: serves built client/dist, SPA fallback, CSP split, API
     LOG_LEVEL: 'silent',
   });
 
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+  const db = await openLegacySqlite(':memory:');
+  await runMigrations(db);
   const healthRepo = createHealthRepository(db);
   const app = createApp(config, { checkDb: () => healthRepo.ping() });
   const server = http.createServer(app);
@@ -162,7 +163,7 @@ test('P10 Static Serving: serves built client/dist, SPA fallback, CSP split, API
     server.closeAllConnections?.();
     await realtime.close();
     await new Promise((resolve) => server.close(resolve));
-    closeDatabase(db);
+    closeLegacySqlite(db);
   }
 });
 
@@ -175,9 +176,23 @@ test('P10 Backup & Restore: online WAL backup, integrity checks, overwrite safeg
 
   let liveDb = null;
   try {
-    liveDb = openDatabase(liveDbPath);
-    runMigrations(liveDb);
+    // Prepare WAL-mode local SQLite file (schema migrated via libSQL, then verified via node:sqlite online backup)
+    const setupClient = await openLegacySqlite(':memory:');
+    await runMigrations(setupClient);
+    const tablesSql = await setupClient.all(
+      "SELECT sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'",
+    );
+    closeLegacySqlite(setupClient);
+
+    liveDb = new DatabaseSync(liveDbPath);
+    liveDb.exec('PRAGMA journal_mode = WAL;');
+    for (const row of tablesSql) {
+      liveDb.exec(row.sql);
+    }
     const nowIso = new Date().toISOString();
+    liveDb
+      .prepare("INSERT INTO schema_migrations (id, applied_at) VALUES ('001_initial_schema', ?)")
+      .run(nowIso);
     liveDb
       .prepare(
         `INSERT INTO establishments (public_id, name, category, timezone, is_active, created_at, updated_at)
@@ -200,7 +215,7 @@ test('P10 Backup & Restore: online WAL backup, integrity checks, overwrite safeg
 
     // Mutate live DB AFTER snapshot
     liveDb.prepare("UPDATE establishments SET name = 'Mutated Clinic' WHERE public_id = 'est_p10'").run();
-    closeDatabase(liveDb);
+    liveDb.close();
     liveDb = null;
 
     // Missing source backup fails cleanly without creating temp files
@@ -230,12 +245,12 @@ test('P10 Backup & Restore: online WAL backup, integrity checks, overwrite safeg
     });
     assert.equal(freshRestore.integrity, 'ok');
     assert.equal(freshRestore.safetyBackupPath, null);
-    const checkNew = openDatabase(restoreNewPath);
+    const checkNew = new DatabaseSync(restoreNewPath);
     assert.equal(
       checkNew.prepare("SELECT name FROM establishments WHERE public_id = 'est_p10'").get().name,
       'Backup Clinic',
     );
-    closeDatabase(checkNew);
+    checkNew.close();
 
     // Forced overwrite creates timestamped pre-restore safety copy & restores original snapshot
     const forcedRestore = await restoreBackup({
@@ -248,21 +263,21 @@ test('P10 Backup & Restore: online WAL backup, integrity checks, overwrite safeg
     assert.ok(forcedRestore.safetyBackupPath && fs.existsSync(forcedRestore.safetyBackupPath));
     assert.equal(verifySqliteIntegrity(forcedRestore.safetyBackupPath).ok, true);
 
-    const checkLive = openDatabase(liveDbPath);
+    const checkLive = new DatabaseSync(liveDbPath);
     assert.equal(
       checkLive.prepare("SELECT name FROM establishments WHERE public_id = 'est_p10'").get().name,
       'Backup Clinic',
     );
-    closeDatabase(checkLive);
+    checkLive.close();
 
-    const checkSafety = openDatabase(forcedRestore.safetyBackupPath);
+    const checkSafety = new DatabaseSync(forcedRestore.safetyBackupPath);
     assert.equal(
       checkSafety.prepare("SELECT name FROM establishments WHERE public_id = 'est_p10'").get().name,
       'Mutated Clinic',
     );
-    closeDatabase(checkSafety);
+    checkSafety.close();
   } finally {
-    if (liveDb) closeDatabase(liveDb);
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (liveDb) liveDb.close();
+    try { fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); } catch {}
   }
 });

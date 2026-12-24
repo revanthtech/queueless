@@ -26,108 +26,111 @@ const EXPECTED_TABLES = [
   'users',
 ];
 
-function createMigratedDb() {
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+async function createMigratedDb() {
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
   return db;
 }
 
-test('runMigrations creates all 14 domain tables + schema_migrations and is idempotent', () => {
-  const db = createMigratedDb();
+test('runMigrations creates all 14 domain tables + schema_migrations and is idempotent', async () => {
+  const db = await createMigratedDb();
   try {
-    const tables = db
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-      .all()
-      .map((row) => row.name);
+    const tables = (
+      await db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    ).map((row) => row.name);
     assert.deepEqual(tables, EXPECTED_TABLES);
 
     // Second run must be a no-op
-    const secondRun = runMigrations(db);
+    const secondRun = await runMigrations(db);
     assert.deepEqual(secondRun, []);
 
     const health = createHealthRepository(db);
-    assert.equal(health.ping(), true);
+    assert.equal(await health.ping(), true);
   } finally {
     closeDatabase(db);
   }
 });
 
-test('SQLite enforces foreign keys and CHECK constraints', () => {
-  const db = createMigratedDb();
+test('SQLite enforces foreign keys and CHECK constraints', async () => {
+  const db = await createMigratedDb();
   try {
     const now = new Date().toISOString();
-    const fkCheck = db.prepare('PRAGMA foreign_keys').get();
-    assert.equal(fkCheck.foreign_keys, 1);
+    const fkCheck = await db.get('PRAGMA foreign_keys');
+    assert.equal(Number(fkCheck.foreign_keys), 1);
 
-    // Invalid establishment FK on user must fail
     const userRepo = createUserRepository(db);
-    assert.throws(() => {
-      userRepo.create({
-        publicId: 'usr_bad',
-        establishmentId: 9999,
-        fullName: 'Bad User',
-        email: 'bad@example.local',
-        passwordHash: 'scrypt:dummy',
-        role: 'STAFF',
-        now,
-      });
-    }, /FOREIGN KEY constraint failed/);
+    await assert.rejects(
+      () =>
+        userRepo.create({
+          publicId: 'usr_bad',
+          establishmentId: 9999,
+          fullName: 'Bad User',
+          email: 'bad@example.local',
+          passwordHash: 'scrypt:dummy',
+          role: 'STAFF',
+          now,
+        }),
+      /FOREIGN KEY constraint failed/i,
+    );
 
-    // Invalid role CHECK constraint must fail
     const estRepo = createEstablishmentRepository(db);
-    const est = estRepo.create({
+    const est = await estRepo.create({
       publicId: 'est_1',
       name: 'Test Clinic',
       category: 'CLINIC',
       now,
     });
-    assert.throws(() => {
-      userRepo.create({
-        publicId: 'usr_bad_role',
-        establishmentId: est.id,
-        fullName: 'Bad Role',
-        email: 'role@example.local',
-        passwordHash: 'scrypt:dummy',
-        role: 'CUSTOMER',
-        now,
-      });
-    }, /CHECK constraint failed/);
+    await assert.rejects(
+      () =>
+        userRepo.create({
+          publicId: 'usr_bad_role',
+          establishmentId: est.id,
+          fullName: 'Bad Role',
+          email: 'role@example.local',
+          passwordHash: 'scrypt:dummy',
+          role: 'CUSTOMER',
+          now,
+        }),
+      /CHECK constraint failed/i,
+    );
 
-    // Invalid QR type must fail
-    assert.throws(() => {
-      db.prepare(`
-        INSERT INTO qr_codes (establishment_id, qr_token, qr_type, label, created_at)
-        VALUES (?, ?, ?, ?, ?)
-      `).run(est.id, 'qr_bad_1', 'UNKNOWN_TYPE', 'Bad QR', now);
-    }, /CHECK constraint failed/);
+    await assert.rejects(
+      () =>
+        db.run(
+          'INSERT INTO qr_codes (establishment_id, qr_token, qr_type, label, created_at) VALUES (?, ?, ?, ?, ?)',
+          [est.id, 'qr_bad_1', 'UNKNOWN_TYPE', 'Bad QR', now],
+        ),
+      /CHECK constraint failed/i,
+    );
   } finally {
     closeDatabase(db);
   }
 });
 
-test('runInTransaction commits cleanly and rolls back completely on error', () => {
-  const db = createMigratedDb();
+test('runInTransaction commits cleanly and rolls back completely on error', async () => {
+  const db = await createMigratedDb();
   try {
     const now = new Date().toISOString();
     const estRepo = createEstablishmentRepository(db);
 
-    assert.throws(() => {
-      runInTransaction(db, () => {
-        estRepo.create({
-          publicId: 'est_rollback',
-          name: 'Should Rollback Clinic',
-          category: 'CLINIC',
-          now,
-        });
-        throw new Error('simulated failure mid-transaction');
-      });
-    }, /simulated failure/);
+    await assert.rejects(
+      () =>
+        runInTransaction(db, async (tx) => {
+          await createEstablishmentRepository(tx).create({
+            publicId: 'est_rollback',
+            name: 'Should Rollback Clinic',
+            category: 'CLINIC',
+            now,
+          });
+          throw new Error('simulated failure mid-transaction');
+        }),
+      /simulated failure/,
+    );
 
-    assert.equal(estRepo.findByPublicId('est_rollback'), null);
+    assert.equal(await estRepo.findByPublicId('est_rollback'), null);
 
-    // Confirm subsequent transaction succeeds cleanly
-    const created = runInTransaction(db, () =>
-      estRepo.create({
+    const created = await runInTransaction(db, async (tx) =>
+      createEstablishmentRepository(tx).create({
         publicId: 'est_ok',
         name: 'Committed Clinic',
         category: 'HOSPITAL',
@@ -135,70 +138,66 @@ test('runInTransaction commits cleanly and rolls back completely on error', () =
       }),
     );
     assert.equal(created.name, 'Committed Clinic');
-    assert.equal(estRepo.findByPublicId('est_ok').public_id, 'est_ok');
+    assert.equal((await estRepo.findByPublicId('est_ok')).public_id, 'est_ok');
   } finally {
     closeDatabase(db);
   }
 });
 
-test('queue_tokens enforces unique daily sequence and queue_settings enforces single establishment default', () => {
-  const db = createMigratedDb();
+test('queue_tokens enforces unique daily sequence and queue_settings enforces single establishment default', async () => {
+  const db = await createMigratedDb();
   try {
     const now = new Date().toISOString();
-    const est = createEstablishmentRepository(db).create({
+    const est = await createEstablishmentRepository(db).create({
       publicId: 'est_seq',
       name: 'Sequence Lab',
       category: 'DIAGNOSTIC',
       now,
     });
-    const deptId = Number(
-      db
-        .prepare('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-        .run(est.id, 'Lab', now, now).lastInsertRowid,
+    const deptRes = await db.run(
+      'INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
+      [est.id, 'Lab', now, now],
     );
-    const serviceId = Number(
-      db
-        .prepare(
-          'INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        )
-        .run(deptId, 'Blood Test', 'LAB', 10, now, now).lastInsertRowid,
+    const svcRes = await db.run(
+      'INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [deptRes.lastInsertRowid, 'Blood Test', 'LAB', 10, now, now],
     );
 
-    const insertToken = db.prepare(`
+    const insertSql = `
       INSERT INTO queue_tokens (
         public_id, tracking_token, establishment_id, service_id,
         service_date, sequence_number, token_code, source, status,
         queue_order_key, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+    `;
 
-    insertToken.run('tok_1', 'trk_1', est.id, serviceId, '2026-12-24', 1, 'LAB-001', 'QR_SELF', 'WAITING', 1, now, now);
-    assert.throws(() => {
-      insertToken.run('tok_2', 'trk_2', est.id, serviceId, '2026-12-24', 1, 'LAB-001', 'QR_SELF', 'WAITING', 2, now, now);
-    }, /UNIQUE constraint failed/);
-
-    // Single establishment-wide queue_settings row (service_id IS NULL)
-    const insertSettings = db.prepare(
-      'INSERT INTO queue_settings (establishment_id, service_id, updated_at) VALUES (?, ?, ?)',
+    await db.run(insertSql, ['tok_1', 'trk_1', est.id, svcRes.lastInsertRowid, '2026-12-24', 1, 'LAB-001', 'QR_SELF', 'WAITING', 1, now, now]);
+    await assert.rejects(
+      () => db.run(insertSql, ['tok_2', 'trk_2', est.id, svcRes.lastInsertRowid, '2026-12-24', 1, 'LAB-001', 'QR_SELF', 'WAITING', 2, now, now]),
+      /UNIQUE constraint failed/i,
     );
-    insertSettings.run(est.id, null, now);
-    assert.throws(() => insertSettings.run(est.id, null, now), /UNIQUE constraint failed/);
+
+    await db.run('INSERT INTO queue_settings (establishment_id, service_id, updated_at) VALUES (?, ?, ?)', [est.id, null, now]);
+    await assert.rejects(
+      () => db.run('INSERT INTO queue_settings (establishment_id, service_id, updated_at) VALUES (?, ?, ?)', [est.id, null, now]),
+      /UNIQUE constraint failed/i,
+    );
   } finally {
     closeDatabase(db);
   }
 });
 
-test('sessions cascade delete when user is deleted and store hashed tokens only', () => {
-  const db = createMigratedDb();
+test('sessions cascade delete when user is deleted and store hashed tokens only', async () => {
+  const db = await createMigratedDb();
   try {
     const now = new Date().toISOString();
-    const est = createEstablishmentRepository(db).create({
+    const est = await createEstablishmentRepository(db).create({
       publicId: 'est_sess',
       name: 'Session Clinic',
       category: 'CLINIC',
       now,
     });
-    const user = createUserRepository(db).create({
+    const user = await createUserRepository(db).create({
       publicId: 'usr_sess',
       establishmentId: est.id,
       fullName: 'Nurse Test',
@@ -209,16 +208,16 @@ test('sessions cascade delete when user is deleted and store hashed tokens only'
     });
     const sessionRepo = createSessionRepository(db);
     const tokenHash = crypto.createHash('sha256').update('random-token').digest('hex');
-    sessionRepo.create({
+    await sessionRepo.create({
       tokenHash,
       userId: user.id,
       expiresAt: '2030-01-01T00:00:00.000Z',
       now,
     });
-    assert.ok(sessionRepo.findByTokenHash(tokenHash));
+    assert.ok(await sessionRepo.findByTokenHash(tokenHash));
 
-    db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
-    assert.equal(sessionRepo.findByTokenHash(tokenHash), null);
+    await db.run('DELETE FROM users WHERE id = ?', [user.id]);
+    assert.equal(await sessionRepo.findByTokenHash(tokenHash), null);
   } finally {
     closeDatabase(db);
   }

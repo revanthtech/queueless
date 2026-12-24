@@ -4,6 +4,28 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 11: Turso / `@libsql/client` Async Database Migration (`P11-01`–`P11-07`)
+
+- **Summary:** Migrated the entire backend from synchronous `node:sqlite` (`DatabaseSync`) to a single unified asynchronous **`@libsql/client`** implementation supporting both local `file:local.db` and remote Turso (`TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`), preserving all existing REST/Socket.IO contracts, cookies, scrypt hashing, RBAC, establishment isolation, and prediction math.
+- **Package Installed:** `@libsql/client` (`server/`, `+10` packages, `0` vulnerabilities).
+- **Files Created / Updated:**
+  - Config & DB: `server/src/config/env.js`, `server/src/db/{client,migrate,seed,syncToTurso,backup,restore}.js`, `server/.env.example`, `server/package.json`
+  - Repositories (10): `health`, `establishment`, `user`, `session`, `qr`, `service`, `token`, `prediction`, `staff`, `admin`
+  - Services (5): `auth`, `qr`, `queue`, `staffQueue`, `admin`
+  - Controllers (6), Middleware, Realtime, Server: `health`, `auth`, `qr`, `token`, `staff`, `admin`, `middleware/auth.js`, `realtime/socketServer.js`, `server.js`
+  - Tests & Load Test: all 11 suites updated + `tests/server/p11-libsql-migration.test.js` + `tests/server/load-test-tokens.mjs`
+- **Issues Caught & Fixed During Verification:**
+  - `@libsql/client` single-connection `:memory:` / local clients threw `TRANSACTION_ACTIVE` when concurrent reads ran alongside an open write tx. Fixed via unified FIFO `opChain` serializing local reads & write transactions cleanly while keeping remote Turso reads concurrent.
+  - `maskDatabaseUrl('libsql://db.turso.io?authToken=...')` returns `'libsql://db.turso.io'` (no trailing slash). Updated test expectation.
+  - `p9-security-e2e.test.js` filtered `queue:snapshot_delta` specifically for `action === 'ARRIVAL_VERIFIED'` to avoid matching Bob's preceding `TOKEN_ISSUED` delta.
+- **Tests Executed:**
+  - `node --test --test-timeout=15000 tests/server/*.test.js`: **51/51 passed, 0 failed, 1 skipped** (`8399.38ms`; live Turso test skipped pending cloud credentials).
+  - `node tests/server/load-test-tokens.mjs`: **PASS** — 50/50 unique tokens (`LD-001`–`LD-050`) in **`192ms`**.
+  - `npm.cmd --prefix client run build`: **Passed** (`13.11s`, `1741` modules).
+  - `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, `extractQrToken` & role nav isolation passed.
+
+---
+
 ## 2026-12-24 — Phase 10: Production Readiness Tooling
 
 - **Summary:** Implemented single-service Express static serving of `client/dist` with SPA/API CSP split and strict `/api/*` + `/socket.io/*` + `/assets/*` exclusions, online SQLite backup and safe restore CLIs using Node.js 24 built-in `node:sqlite` `backup()`, GitHub Actions CI workflow (`.github/workflows/ci.yml`), reproducible repo SSR smoke check (`tests/client/ssr-smoke.mjs`), Phase 10 tests (`tests/server/p10-production.test.js`), and comprehensive `docs/DEPLOYMENT.md` runbook.

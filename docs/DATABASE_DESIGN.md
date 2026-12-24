@@ -1,19 +1,20 @@
 # QueueLess — Database Design (SQLite)
 
-> **Status:** Planned schema (Phase 1). No database file or migrations exist yet.
+> **Status:** Implemented via unified async **`@libsql/client`** (Phase 11 — supports local `file:local.db` and remote Turso via `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`). All 14 domain tables, constraints, indexes, and `schema_migrations` are active and verified.
 
 ---
 
-## 1. SQLite Conventions & Design Principles
+## 1. SQLite / libSQL Conventions & Design Principles
 
-- **Foreign Keys:** Always enable `PRAGMA foreign_keys = ON;` on every connection.
-- **Concurrency:** Enable `PRAGMA journal_mode = WAL;` and `PRAGMA busy_timeout = 5000;` so live reads don't stall on short write transactions.
+- **Unified Driver (`ADR-018`):** Single async `@libsql/client` codebase (`server/src/db/client.js`) providing `execute`, `get`, `all`, `run`, `executeMultiple`, `verifyForeignKeys`, and `runInTransaction`.
+- **Foreign Keys:** Always run `PRAGMA foreign_keys = ON;` on startup (verified via `PRAGMA foreign_keys;` on local SQLite).
+- **Concurrency & Atomicity:** Local `file:` databases enable `PRAGMA journal_mode = WAL;` and `PRAGMA busy_timeout = 5000;` plus a single-connection FIFO `opChain`. All multi-step writes execute inside explicit `@libsql/client` `transaction('write')` blocks with automatic rollback and transient-conflict retries.
 - **Primary Keys:** Integer `id INTEGER PRIMARY KEY AUTOINCREMENT` for internal relational joins, paired with opaque UUID/random strings (`public_id`, `tracking_token`, `qr_token`) on externally exposed entities so clients cannot enumerate records.
 - **Timestamps:** Store all timestamps as **ISO-8601 UTC strings** (e.g., `2026-12-24T10:45:00.000Z`). Store operational date buckets (`service_date`) as `YYYY-MM-DD` in the establishment's configured timezone.
 - **Booleans:** Store as `INTEGER NOT NULL` with `CHECK (col IN (0, 1))`.
 - **Enums:** Enforce allowed text values with SQLite `CHECK (...)` constraints.
 - **Soft Deactivation:** Use `is_active = 0` for establishments, departments, services, counters, QR codes, and users so historical queue records and audit logs remain intact.
-- **Atomic Daily Sequences:** Maintain a dedicated `daily_token_sequences` table updated inside `BEGIN IMMEDIATE` transactions to prevent duplicate token codes under concurrent check-ins.
+- **Atomic Daily Sequences:** Maintain a dedicated `daily_token_sequences` table updated inside explicit write transactions (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING last_number`) to prevent duplicate token codes under concurrent check-ins.
 
 ---
 

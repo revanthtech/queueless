@@ -1,8 +1,8 @@
 export function createQrController({ qrService }) {
   return {
-    getPublicRegistrationQr(req, res, next) {
+    async getPublicRegistrationQr(req, res, next) {
       try {
-        const payload = qrService.getRegistrationPayload(req.params.qrToken);
+        const payload = await qrService.getRegistrationPayload(req.params.qrToken);
         return res.status(200).json({ data: payload });
       } catch (err) {
         return next(err);
@@ -12,9 +12,7 @@ export function createQrController({ qrService }) {
     async listAdminQrCodes(req, res, next) {
       try {
         const includeImages = req.query.include_images === 'true';
-        const format = ['svg', 'data_url', 'both'].includes(req.query.format)
-          ? req.query.format
-          : 'both';
+        const format = ['svg', 'data_url', 'both'].includes(req.query.format) ? req.query.format : 'both';
         const list = await qrService.listAdminQrCodes({
           establishmentId: req.user.establishment_id,
           includeImages,
@@ -28,9 +26,7 @@ export function createQrController({ qrService }) {
 
     async createAdminQrCode(req, res, next) {
       try {
-        const format = ['svg', 'data_url', 'both'].includes(req.body?.format)
-          ? req.body.format
-          : 'both';
+        const format = ['svg', 'data_url', 'both'].includes(req.body?.format) ? req.body.format : 'both';
         const qr = await qrService.createAdminQrCode({
           establishmentId: req.user.establishment_id,
           createdByUserId: req.user.id,
@@ -49,9 +45,7 @@ export function createQrController({ qrService }) {
 
     async rotateAdminQrCode(req, res, next) {
       try {
-        const format = ['svg', 'data_url', 'both'].includes(req.body?.format)
-          ? req.body.format
-          : 'both';
+        const format = ['svg', 'data_url', 'both'].includes(req.body?.format) ? req.body.format : 'both';
         const qr = await qrService.rotateAdminQrCode({
           id: req.params.id,
           establishmentId: req.user.establishment_id,
@@ -64,9 +58,9 @@ export function createQrController({ qrService }) {
       }
     },
 
-    revokeAdminQrCode(req, res, next) {
+    async revokeAdminQrCode(req, res, next) {
       try {
-        const qr = qrService.revokeAdminQrCode({
+        const qr = await qrService.revokeAdminQrCode({
           id: req.params.id,
           establishmentId: req.user.establishment_id,
         });

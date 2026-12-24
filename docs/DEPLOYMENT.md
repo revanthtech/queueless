@@ -1,6 +1,6 @@
 # QueueLess — Deployment & Production Operations Guide
 
-> **Status:** Production-readiness tooling completed in **Phase 10** (single-service static serving, SPA/API CSP split, online SQLite backup & safe restore CLIs, GitHub Actions CI). Live cloud hosting provider selection (**`PD-006` / `UA-010`**) remains open for explicit approval before external deployment.
+> **Status:** Updated for **Phase 11 (`@libsql/client`)** — supports both local `file:local.db` and remote **Turso** (`TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`). Live Turso provisioning & cloud hosting selection (**`PD-006` / `UA-010`**) remain pending before Phase 12 deployment.
 
 ---
 
@@ -71,7 +71,10 @@ Copy `server/.env.example` to your server environment / host secret manager (**n
 | --- | --- | --- | --- |
 | `NODE_ENV` | Yes | `development` | Set to `production` to enable HSTS, `Secure` cookies, fail-fast checks, and static serving |
 | `PORT` | No | `4000` | HTTP port bound by Express & Socket.IO |
-| `DATABASE_PATH` | Yes | `./data/queueless.sqlite` | Absolute path on persistent volume (outside repo root) |
+| `DATABASE_URL` | Local dev | `file:local.db` | Local libSQL file URL (Windows paths normalized automatically) |
+| `TURSO_DATABASE_URL` | **Prod (Turso)** | *(empty locally)* | Remote Turso libSQL URL (`libsql://<db>-<org>.turso.io`). Overrides `DATABASE_URL` |
+| `TURSO_AUTH_TOKEN` | **Prod (Turso)** | *(empty locally)* | Turso auth token; startup **fails fast** in production if remote URL lacks token. Never log or expose |
+| `DATABASE_PATH` | Legacy fallback | `./data/queueless.sqlite` | Ignored when `TURSO_DATABASE_URL` or `DATABASE_URL` is set |
 | `CLIENT_ORIGIN` | **Yes** | *(none in prod)* | Comma-separated exact HTTPS origins allowed by CORS & CSRF Origin checks |
 | `APP_PUBLIC_URL` | **Yes** | First `CLIENT_ORIGIN` | Base **`https://`** URL encoded inside printed QR codes (startup fails if non-HTTPS non-localhost unless `ALLOW_INSECURE_HTTP=true`) |
 | `SERVE_CLIENT` | No | `true` in prod | Serve built React SPA from `client/dist` (`false` if frontend is hosted separately) |
@@ -145,6 +148,17 @@ Safety guarantees enforced by `server/src/db/restore.js`:
 - Refuses to overwrite an existing DB unless `--force` is explicitly provided.
 - Automatically snapshots the existing DB (`<target>.pre-restore-<timestamp>.sqlite`) via online backup before swapping.
 - Stages to a sibling temp file, clears stale `-wal`/`-shm` sidecars right before atomic rename, verifies integrity after swap, and cleans up temp files on failure.
+
+### 6.4 Migrating Local SQLite Data to Turso (`npm run db:sync`)
+Safely transfers existing rows (dependency-ordered `INSERT OR IGNORE`, never overwrites existing records) and verifies row counts & indexes:
+
+```bash
+TURSO_DATABASE_URL=libsql://<your-db>.turso.io \
+TURSO_AUTH_TOKEN=<your-token> \
+node server/src/db/syncToTurso.js --from file:server/local.db
+```
+
+For remote **Turso** databases, rely on Turso managed backups and point-in-time recovery instead of local file-copy CLIs (`backup.js` / `restore.js` explicitly guard against remote URLs).
 
 ---
 

@@ -36,7 +36,7 @@ export function createAuthService({ config, userRepo, sessionRepo, nowFn = () =>
         throw new AppError(401, 'INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
       }
 
-      const user = userRepo.findByEmailWithHash(normalizedEmail);
+      const user = await userRepo.findByEmailWithHash(normalizedEmail);
       if (!user) {
         const dummyHash = await dummyHashPromise;
         await verifyPassword(rawPassword, dummyHash);
@@ -55,15 +55,15 @@ export function createAuthService({ config, userRepo, sessionRepo, nowFn = () =>
       const rawToken = crypto.randomBytes(32).toString('base64url');
       const tokenHash = hashSessionToken(rawToken);
 
-      sessionRepo.deleteExpired(nowIso);
-      sessionRepo.create({
+      await sessionRepo.deleteExpired(nowIso);
+      await sessionRepo.create({
         tokenHash,
         userId: user.id,
         expiresAt: expiresAtIso,
         now: nowIso,
         userAgent,
       });
-      userRepo.recordLogin(user.id, nowIso);
+      await userRepo.recordLogin(user.id, nowIso);
 
       return {
         rawToken,
@@ -73,19 +73,19 @@ export function createAuthService({ config, userRepo, sessionRepo, nowFn = () =>
       };
     },
 
-    resolveSession(rawToken) {
+    async resolveSession(rawToken) {
       if (!rawToken || typeof rawToken !== 'string') return null;
       const tokenHash = hashSessionToken(rawToken);
-      const record = sessionRepo.findByTokenHash(tokenHash);
+      const record = await sessionRepo.findByTokenHash(tokenHash);
       if (!record) return null;
 
       const nowIso = nowFn().toISOString();
       if (record.expires_at <= nowIso || record.is_active !== 1 || record.establishment_is_active !== 1) {
-        sessionRepo.deleteByTokenHash(tokenHash);
+        await sessionRepo.deleteByTokenHash(tokenHash);
         return null;
       }
 
-      sessionRepo.touch(record.session_id, nowIso);
+      await sessionRepo.touch(record.session_id, nowIso);
       return {
         sessionId: record.session_id,
         user: {
@@ -95,12 +95,12 @@ export function createAuthService({ config, userRepo, sessionRepo, nowFn = () =>
       };
     },
 
-    logout(rawToken) {
+    async logout(rawToken) {
       if (!rawToken || typeof rawToken !== 'string') return;
-      sessionRepo.deleteByTokenHash(hashSessionToken(rawToken));
+      await sessionRepo.deleteByTokenHash(hashSessionToken(rawToken));
     },
 
-    pruneExpiredSessions() {
+    async pruneExpiredSessions() {
       return sessionRepo.deleteExpired(nowFn().toISOString());
     },
   };

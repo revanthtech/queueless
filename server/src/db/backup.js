@@ -149,6 +149,11 @@ if (isDirectRun) {
   try {
     const args = parseArgs(process.argv.slice(2));
     const config = loadConfig();
+    if (!args.source && config.isRemoteDatabase) {
+      throw new Error(
+        'Local file backup is only for local SQLite databases. For remote Turso databases, use Turso managed backups / point-in-time recovery.',
+      );
+    }
     const result = await createOnlineBackup({
       sourcePath: args.source || config.databasePath,
       backupDir: args.dir,

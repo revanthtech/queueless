@@ -1,11 +1,11 @@
 export function createHealthController({ checkDb }) {
-  return function getHealth(_req, res) {
+  return async function getHealth(_req, res) {
     let dbStatus = 'not_configured';
     let healthy = true;
 
     if (typeof checkDb === 'function') {
       try {
-        checkDb();
+        await checkDb();
         dbStatus = 'connected';
       } catch {
         dbStatus = 'unavailable';

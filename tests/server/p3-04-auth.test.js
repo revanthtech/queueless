@@ -20,8 +20,8 @@ function extractCookieValue(setCookieHeader, cookieName) {
 }
 
 async function setupAuthTestEnv(configOverrides = {}) {
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
   const now = new Date();
   const nowIso = now.toISOString();
 
@@ -29,14 +29,14 @@ async function setupAuthTestEnv(configOverrides = {}) {
   const userRepo = createUserRepository(db);
   const sessionRepo = createSessionRepository(db);
 
-  const estA = estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', now: nowIso });
-  const estB = estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', now: nowIso });
+  const estA = await estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', now: nowIso });
+  const estB = await estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', now: nowIso });
 
   const adminHash = await hashPassword('AdminPass!2026');
   const staffHash = await hashPassword('StaffPass!2026');
   const inactiveHash = await hashPassword('Inactive!2026');
 
-  const adminUser = userRepo.create({
+  const adminUser = await userRepo.create({
     publicId: 'usr_admin_a',
     establishmentId: estA.id,
     fullName: 'Admin A',
@@ -45,7 +45,7 @@ async function setupAuthTestEnv(configOverrides = {}) {
     role: 'ADMIN',
     now: nowIso,
   });
-  const staffUser = userRepo.create({
+  const staffUser = await userRepo.create({
     publicId: 'usr_staff_a',
     establishmentId: estA.id,
     fullName: 'Staff A',
@@ -54,7 +54,7 @@ async function setupAuthTestEnv(configOverrides = {}) {
     role: 'STAFF',
     now: nowIso,
   });
-  userRepo.create({
+  await userRepo.create({
     publicId: 'usr_inactive',
     establishmentId: estA.id,
     fullName: 'Inactive Staff',
@@ -76,15 +76,10 @@ async function setupAuthTestEnv(configOverrides = {}) {
     ...configOverrides,
   });
 
-  const authService = createAuthService({
-    config,
-    userRepo,
-    sessionRepo,
-    nowFn: () => currentTime,
-  });
+  const authService = createAuthService({ config, userRepo, sessionRepo, nowFn: () => currentTime });
 
   const app = createApp(config, {
-    checkDb: () => true,
+    checkDb: async () => true,
     authService,
     registerTestRoutes: (appInstance) => {
       appInstance.get('/api/v1/test/admin-only', requireRole('ADMIN'), (_req, res) =>
@@ -115,6 +110,7 @@ async function setupAuthTestEnv(configOverrides = {}) {
       currentTime = new Date(currentTime.getTime() + ms);
     },
     close: async () => {
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
       closeDatabase(db);
     },
@@ -136,10 +132,7 @@ test('Full cookie session lifecycle: login -> me -> hashed DB token -> logout ->
   try {
     const loginRes = await fetch(`${env.baseUrl}/api/v1/auth/login`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: 'http://localhost:5173',
-      },
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
       body: JSON.stringify({ email: 'ADMIN@A.LOCAL', password: 'AdminPass!2026' }),
     });
     assert.equal(loginRes.status, 200);
@@ -151,18 +144,16 @@ test('Full cookie session lifecycle: login -> me -> hashed DB token -> logout ->
     const rawToken = extractCookieValue(setCookie, 'ql_session');
     assert.ok(rawToken && rawToken.length >= 32);
 
-    // Ensure raw token is NOT stored in SQLite — only SHA-256 hash
-    const rawLookup = env.db.prepare('SELECT token_hash FROM sessions WHERE token_hash = ?').get(rawToken);
-    assert.equal(rawLookup, undefined);
+    const rawLookup = await env.db.get('SELECT token_hash FROM sessions WHERE token_hash = ?', [rawToken]);
+    assert.equal(rawLookup, null);
     const expectedHash = hashSessionToken(rawToken);
-    assert.ok(env.sessionRepo.findByTokenHash(expectedHash));
+    assert.ok(await env.sessionRepo.findByTokenHash(expectedHash));
 
     const loginBody = await loginRes.json();
     assert.equal(loginBody.data.user.email, 'admin@a.local');
     assert.equal(loginBody.data.user.password_hash, undefined);
     assert.ok(!JSON.stringify(loginBody).includes(rawToken));
 
-    // /me succeeds with cookie
     const meRes = await fetch(`${env.baseUrl}/api/v1/auth/me`, {
       headers: { Cookie: `ql_session=${rawToken}` },
     });
@@ -171,19 +162,14 @@ test('Full cookie session lifecycle: login -> me -> hashed DB token -> logout ->
     assert.equal(meBody.data.user.role, 'ADMIN');
     assert.equal(meBody.data.user.password_hash, undefined);
 
-    // Logout deletes session and clears cookie
     const logoutRes = await fetch(`${env.baseUrl}/api/v1/auth/logout`, {
       method: 'POST',
-      headers: {
-        Origin: 'http://localhost:5173',
-        Cookie: `ql_session=${rawToken}`,
-      },
+      headers: { Origin: 'http://localhost:5173', Cookie: `ql_session=${rawToken}` },
     });
     assert.equal(logoutRes.status, 200);
     assert.match(logoutRes.headers.get('set-cookie') || '', /Max-Age=0/i);
-    assert.equal(env.sessionRepo.findByTokenHash(expectedHash), null);
+    assert.equal(await env.sessionRepo.findByTokenHash(expectedHash), null);
 
-    // Subsequent /me returns 401
     const afterLogout = await fetch(`${env.baseUrl}/api/v1/auth/me`, {
       headers: { Cookie: `ql_session=${rawToken}` },
     });
@@ -204,14 +190,13 @@ test('Session expiry revokes access and removes stale row', async () => {
     const rawToken = extractCookieValue(loginRes.headers.get('set-cookie'), 'ql_session');
     const hash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
-    // Advance clock past 1-hour session TTL
     env.advanceTimeMs(61 * 60 * 1000);
 
     const meRes = await fetch(`${env.baseUrl}/api/v1/auth/me`, {
       headers: { Cookie: `ql_session=${rawToken}` },
     });
     assert.equal(meRes.status, 401);
-    assert.equal(env.sessionRepo.findByTokenHash(hash), null);
+    assert.equal(await env.sessionRepo.findByTokenHash(hash), null);
   } finally {
     await env.close();
   }
@@ -268,11 +253,9 @@ test('Login rate limiter returns 429 with Retry-After after max attempts', async
 test('RBAC and single-establishment scoping enforce 401 and 403 properly', async () => {
   const env = await setupAuthTestEnv();
   try {
-    // Unauthenticated
     const unauth = await fetch(`${env.baseUrl}/api/v1/test/admin-only`);
     assert.equal(unauth.status, 401);
 
-    // Login as Staff A
     const staffLogin = await fetch(`${env.baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -280,13 +263,11 @@ test('RBAC and single-establishment scoping enforce 401 and 403 properly', async
     });
     const staffToken = extractCookieValue(staffLogin.headers.get('set-cookie'), 'ql_session');
 
-    // Staff denied on admin-only endpoint
     const staffOnAdmin = await fetch(`${env.baseUrl}/api/v1/test/admin-only`, {
       headers: { Cookie: `ql_session=${staffToken}` },
     });
     assert.equal(staffOnAdmin.status, 403);
 
-    // Staff allowed on Establishment A, denied on Establishment B
     const ownScope = await fetch(`${env.baseUrl}/api/v1/test/establishments/${env.estA.id}/data`, {
       headers: { Cookie: `ql_session=${staffToken}` },
     });
@@ -299,7 +280,6 @@ test('RBAC and single-establishment scoping enforce 401 and 403 properly', async
     const body = await otherScope.json();
     assert.equal(body.error.code, 'ESTABLISHMENT_SCOPE_DENIED');
 
-    // Admin A allowed on admin-only
     const adminLogin = await fetch(`${env.baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },

@@ -5,51 +5,54 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 10: Deployment and final documentation** — **In Progress** (all **local production-readiness tooling** completed, verified, committed & pushed; external hosting deployment pending user selection of **`PD-006` / `UA-010`**)
+- **Phase 11: Turso Database Migration (`@libsql/client`)** — **Completed locally** (`P11-01`–`P11-07` done, verified, committed & pushed; live Turso cloud verification pending credentials)
+- **Next Phase:** Phase 12 — External cloud deployment (Turso + HTTPS/WSS host `PD-006`) & final verification (**Not Started**)
 
 ---
 
 ## 2. Last Completed Task
-- **Phase 10 Production Readiness Tooling:** Implemented single-service Express static serving of `client/dist` (`SERVE_CLIENT`, `CLIENT_DIST_DIR`, HTTPS `APP_PUBLIC_URL` guard, SPA/API CSP split, `/api/*` + `/socket.io/*` + missing `/assets/*` exclusions), online SQLite backup & safe restore CLIs (`server/src/db/{backup,restore}.js` using `node:sqlite` `backup()` with single-file normalization, `PRAGMA integrity_check`, SHA-256, overwrite guard, and auto safety copies), GitHub Actions CI (`.github/workflows/ci.yml`), reproducible `tests/client/ssr-smoke.mjs`, `tests/server/p10-production.test.js`, and complete `docs/DEPLOYMENT.md`. Diagnosed & fixed WAL sidecar leftovers in `backup.js` and keep-alive test teardown in `p10-production.test.js`.
+- **P11-01 through P11-07:** Installed `@libsql/client` (`0` vulnerabilities), built unified async DB client/helpers (`server/src/db/client.js` with `file:local.db` & Turso support, `opChain` local serialization, `transaction('write')` rollback & retries, FK check, URL credential masking), migrated `migrate.js`, `seed.js`, all 10 repositories, all 5 services (with transaction-scoped repos), all 6 controllers, `middleware/auth.js`, `socketServer.js`, and `server.js`; added `syncToTurso.js` (`npm run db:sync`); migrated all test suites + added `p11-libsql-migration.test.js` & `load-test-tokens.mjs`.
 
 ---
 
 ## 3. Current Task
-- Waiting for user approval of external hosting provider (**`PD-006` / `UA-010`**) to complete live deployment, HTTPS camera testing (`ENV-002`), screenshots, and `v1.0.0` release tag.
+- None active (Phase 11 complete locally; paused cleanly before Phase 12 cloud provisioning).
 
 ---
 
-## 4. Pending Tasks
-- **`P10-01` (Blocked — awaiting user choice):** Select hosting provider with **persistent local disk** + single Node.js 24 writer + HTTPS/WSS (`PD-006` / `UA-010`).
-- **`P10-02` (In Progress):** Deploy to chosen host, configure env secrets, verify `/api/v1/health`, `wss://` Socket.IO, scheduled daily backups, and run on-device mobile HTTPS QR scan (`ENV-002`).
-- **`P10-03` (In Progress):** Capture live screenshots into `docs/screenshots/` and tag `v1.0.0`.
-- Non-blocking open product/legal items (`UA-005`, `UA-007`, `UA-008`, `UA-011`, `UA-012`) tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+## 4. Pending Tasks (Phase 12)
+- Provision Turso database and set `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` on host secret manager.
+- Run live Turso smoke test (`tests/server/p11-libsql-migration.test.js`) and optional `npm --prefix server run db:sync`.
+- Select & deploy Node.js 24 host (`PD-006` / `UA-010`, e.g., Render / equivalent HTTPS/WSS host — no persistent disk required once Turso is live!).
+- Execute real mobile HTTPS camera scan (`ENV-002`) & visual browser spot-check (`ENV-004`), capture screenshots, and tag `v1.0.0`.
 
 ---
 
 ## 5. Known Issues & Remaining Blockers
-- **`PD-006` / `UA-010`:** No external hosting provider selected yet. Must support persistent volume for SQLite, single writer process, Node.js 24+, and TLS/HTTPS + WSS.
+- **Live Turso verification pending:** `P11 Live Turso integration smoke test` skipped cleanly because `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are not set in this local environment.
+- **`PD-006` / `UA-010`:** Hosting provider not yet provisioned for live launch.
 - **`ENV-002`:** Real mobile browser camera scanning (`html5-qrcode`) requires HTTPS on Android Chrome & iOS Safari.
-- **`ENV-004`:** Automated Chrome browser QA unavailable on this host (`DevToolsActivePort` missing). Live visual/print-preview spot-check recommended before public launch.
+- **`ENV-004`:** Automated Chrome browser QA unavailable (`DevToolsActivePort` missing).
 - **`ENV-005`:** PowerShell execution policy blocks `npm.ps1` — use `npm.cmd`.
-- No known open critical or high code/security defects.
 
 ---
 
-## 6. Files Changed (Phase 10)
-- Server: `server/src/config/env.js`, `server/src/middleware/securityHeaders.js`, `server/src/app.js`, `server/src/db/{backup,restore}.js`, `server/.env.example`, `server/package.json`
-- CI & Tests: `.github/workflows/ci.yml`, `tests/client/ssr-smoke.mjs`, `tests/server/p10-production.test.js`
-- Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{DEPLOYMENT,TESTING}.md`, `project-management/{KNOWN_ISSUES,MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
+## 6. Files Changed (Phase 11)
+- Config & DB: `server/src/config/env.js`, `server/src/db/{client,migrate,seed,syncToTurso,backup,restore}.js`, `server/.env.example`, `server/package.json`, `server/package-lock.json`
+- Repositories (10), Services (5), Controllers (6), `middleware/auth.js`, `realtime/socketServer.js`, `server.js`
+- Tests: all 11 existing suites migrated + `tests/server/p11-libsql-migration.test.js` + `tests/server/load-test-tokens.mjs`
+- Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{DATABASE_DESIGN,API_DOCUMENTATION,DEPLOYMENT,TESTING,TECHNICAL_DECISIONS}.md`, `project-management/{MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,KNOWN_ISSUES,HANDOFF}.md`
 
 ---
 
 ## 7. Tests Performed
-- `node --test --test-timeout=15000 tests/server/*.test.js` — **48/48 passed** (`8275.15ms`), including `p10-production.test.js` (production HTTPS guard, real `client/dist` static serving, SPA fallback, CSP split, `/api/*` & `/socket.io/*` & missing `/assets/*` isolation, Socket.IO connect, online WAL backup with zero sidecar leftovers, corrupt/missing rejection, overwrite protection, forced restore with `*.pre-restore-*.sqlite` safety copy).
-- `node tests/client/ssr-smoke.mjs` — **18/18 routes rendered cleanly**, `extractQrToken`, content assertions, and strict role navigation isolation passed.
-- `.github/workflows/ci.yml` — Structural/tab/order check passed (full YAML parser `PyYAML` not installed locally).
+- `node --test --test-timeout=15000 tests/server/*.test.js` — **51/51 passed, 0 failed, 1 skipped** (`8399.38ms`; live Turso test skipped without cloud credentials).
+- `node tests/server/load-test-tokens.mjs` — **PASS**: `50/50` concurrent registrations on `file:load-local.db` received unique sequential tokens (`LD-001`–`LD-050`) in **`192ms`**.
+- `npm.cmd --prefix client run build` — **Passed** (`13.11s`, `1741` modules).
+- `node tests/client/ssr-smoke.mjs` — **18/18 routes rendered**, `extractQrToken` & role nav isolation passed.
 
 ---
 
 ## 8. Exact Next Action
-1. User selects hosting provider (`PD-006` / `UA-010`) supporting persistent local disk, Node.js 24+, and HTTPS/WSS.
-2. Deploy following [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md), complete post-deploy smoke checklist (including `ENV-002` mobile HTTPS camera scan & scheduled daily `db:backup`), add screenshots to `docs/screenshots/`, and tag `v1.0.0`.
+1. Provision a Turso database and your preferred Node.js 24 HTTPS/WSS host (`PD-006`).
+2. Run migrations & live Turso verification (`npm --prefix server run db:migrate`, `npm --prefix server test` with Turso env vars set), then deploy following [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md).

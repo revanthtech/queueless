@@ -1,6 +1,6 @@
 # QueueLess — API & Real-Time Contract Specification
 
-> **Status:** Planned contracts (Phase 1). No endpoints or Socket.IO handlers are implemented yet.
+> **Status:** Implemented across Phases 3–11 on Express + unified async `@libsql/client` (local `file:local.db` & Turso-compatible) + Socket.IO. All existing REST envelopes, status codes, cookie semantics, RBAC, and Socket.IO room contracts remain preserved.
 
 ---
 

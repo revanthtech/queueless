@@ -1,7 +1,7 @@
 export function createAdminController({ adminService }) {
-  const ok = (fn, status = 200) => (req, res, next) => {
+  const ok = (fn, status = 200) => async (req, res, next) => {
     try {
-      const data = fn(req);
+      const data = await fn(req);
       return res.status(status).json({ data });
     } catch (err) {
       return next(err);
@@ -48,17 +48,10 @@ export function createAdminController({ adminService }) {
       adminService.updateCounter({ id: req.params.id, establishmentId: req.user.establishment_id, body: req.body || {} }),
     ),
     listStaff: ok((req) => adminService.listStaff(req.user.establishment_id)),
-    async createStaff(req, res, next) {
-      try {
-        const data = await adminService.createStaff({
-          establishmentId: req.user.establishment_id,
-          body: req.body || {},
-        });
-        return res.status(201).json({ data });
-      } catch (err) {
-        return next(err);
-      }
-    },
+    createStaff: ok(
+      (req) => adminService.createStaff({ establishmentId: req.user.establishment_id, body: req.body || {} }),
+      201,
+    ),
     updateStaff: ok((req) =>
       adminService.updateStaff({
         publicId: req.params.publicId,

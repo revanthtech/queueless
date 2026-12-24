@@ -48,7 +48,53 @@ function parseOrigins(raw) {
 }
 
 /**
+ * Returns true when a database URL targets a remote libSQL / Turso deployment.
+ */
+export function isRemoteDatabaseUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  return /^(libsql|https?|wss?):\/\//i.test(url.trim());
+}
+
+/**
+ * Normalizes a local path or URL into a valid @libsql/client URL.
+ * Converts Windows backslashes to forward slashes for `file:` URLs.
+ */
+export function normalizeDatabaseUrl(rawValue, { baseDir = SERVER_ROOT } = {}) {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed || trimmed === ':memory:') return ':memory:';
+  if (isRemoteDatabaseUrl(trimmed)) return trimmed;
+
+  if (trimmed.startsWith('file:')) {
+    const filePart = trimmed.slice(5);
+    if (filePart === ':memory:') return ':memory:';
+    if (/^[a-zA-Z]:[\\/]/.test(filePart) || filePart.startsWith('/')) {
+      return `file:${filePart.replace(/\\/g, '/')}`;
+    }
+    const resolved = path.resolve(baseDir, filePart);
+    return `file:${resolved.replace(/\\/g, '/')}`;
+  }
+
+  const resolved = path.isAbsolute(trimmed) ? trimmed : path.resolve(baseDir, trimmed);
+  return `file:${resolved.replace(/\\/g, '/')}`;
+}
+
+/**
+ * Strips query parameters / potential embedded credentials before logging a DB URL.
+ */
+export function maskDatabaseUrl(url) {
+  if (!url || url === ':memory:') return ':memory:';
+  if (!isRemoteDatabaseUrl(url)) return url;
+  try {
+    const parsed = new URL(url);
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+  } catch {
+    return '[remote-libsql]';
+  }
+}
+
+/**
  * Loads and validates server runtime configuration.
+ * Supports local SQLite (`file:local.db`) and remote Turso (`TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`).
  * Fails fast on invalid values or missing mandatory production settings.
  */
 export function loadConfig(overrides = {}) {
@@ -73,11 +119,29 @@ export function loadConfig(overrides = {}) {
     throw new Error('CLIENT_ORIGIN must be explicitly configured in production');
   }
 
-  const rawDbPath = env.DATABASE_PATH || (nodeEnv === 'test' ? ':memory:' : './data/queueless.sqlite');
+  // Unified database URL resolution:
+  // 1. TURSO_DATABASE_URL (recommended for Turso or explicit libSQL URL)
+  // 2. DATABASE_URL (e.g. file:local.db)
+  // 3. DATABASE_PATH (legacy compatibility, e.g. ./data/queueless.sqlite or :memory:)
+  // 4. Default: :memory: in test, file:local.db in dev/prod fallback
+  const rawDbTarget =
+    env.TURSO_DATABASE_URL ||
+    env.DATABASE_URL ||
+    env.DATABASE_PATH ||
+    (nodeEnv === 'test' ? ':memory:' : 'file:local.db');
+  const databaseUrl = normalizeDatabaseUrl(rawDbTarget, { baseDir: SERVER_ROOT });
+  const isRemoteDatabase = isRemoteDatabaseUrl(databaseUrl);
+  const databaseAuthToken = env.TURSO_AUTH_TOKEN ? String(env.TURSO_AUTH_TOKEN).trim() : '';
+
+  if (isProduction && isRemoteDatabase && !databaseAuthToken) {
+    throw new Error('TURSO_AUTH_TOKEN must be configured when using a remote TURSO_DATABASE_URL in production');
+  }
+
+  // Preserve filesystem path helper for local-only backup/restore utilities
   const databasePath =
-    rawDbPath === ':memory:' || path.isAbsolute(rawDbPath)
-      ? rawDbPath
-      : path.resolve(SERVER_ROOT, rawDbPath);
+    !isRemoteDatabase && databaseUrl !== ':memory:'
+      ? path.resolve(databaseUrl.slice(5))
+      : databaseUrl;
 
   const trustProxyRaw = env.TRUST_PROXY;
   const trustProxy =
@@ -114,7 +178,11 @@ export function loadConfig(overrides = {}) {
     nodeEnv,
     isProduction,
     port,
+    databaseUrl,
+    databaseAuthToken,
     databasePath,
+    isRemoteDatabase,
+    maskedDatabaseUrl: maskDatabaseUrl(databaseUrl),
     allowedOrigins,
     appPublicUrl,
     serveClient,

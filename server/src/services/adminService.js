@@ -20,14 +20,14 @@ function cleanText(val, field, max = 100) {
 
 export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRepo, nowFn = () => new Date() }) {
   return {
-    getEstablishment(establishmentId) {
-      const est = adminRepo.getEstablishment(establishmentId);
+    async getEstablishment(establishmentId) {
+      const est = await adminRepo.getEstablishment(establishmentId);
       if (!est) throw new AppError(404, 'ESTABLISHMENT_NOT_FOUND', 'Establishment not found.');
       return est;
     },
 
-    updateEstablishment({ establishmentId, body }) {
-      const current = this.getEstablishment(establishmentId);
+    async updateEstablishment({ establishmentId, body }) {
+      const current = await this.getEstablishment(establishmentId);
       const name = body.name !== undefined ? cleanText(body.name, 'name', 120) : current.name;
       const category = body.category !== undefined ? String(body.category) : current.category;
       if (!VALID_CATEGORIES.has(category)) {
@@ -50,16 +50,17 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       });
     },
 
-    listDepartments(establishmentId) {
-      return adminRepo.listDepartments(establishmentId).map((d) => ({ ...d, is_active: d.is_active === 1 }));
+    async listDepartments(establishmentId) {
+      const rows = await adminRepo.listDepartments(establishmentId);
+      return rows.map((d) => ({ ...d, is_active: d.is_active === 1 }));
     },
 
-    createDepartment({ establishmentId, body }) {
+    async createDepartment({ establishmentId, body }) {
       const name = cleanText(body.name, 'Department name', 80);
       const description = typeof body.description === 'string' ? body.description.trim().slice(0, 200) || null : null;
       const sortOrder = Number.isInteger(Number(body.sort_order)) ? Number(body.sort_order) : 0;
       try {
-        const row = adminRepo.createDepartment({
+        const row = await adminRepo.createDepartment({
           establishmentId,
           name,
           description,
@@ -75,11 +76,11 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       }
     },
 
-    updateDepartment({ id, establishmentId, body }) {
-      const existing = adminRepo.findDepartment(Number(id), establishmentId);
+    async updateDepartment({ id, establishmentId, body }) {
+      const existing = await adminRepo.findDepartment(Number(id), establishmentId);
       if (!existing) throw new AppError(404, 'DEPARTMENT_NOT_FOUND', 'Department not found.');
       try {
-        const updated = adminRepo.updateDepartment({
+        const updated = await adminRepo.updateDepartment({
           id: existing.id,
           establishmentId,
           name: body.name !== undefined ? cleanText(body.name, 'Department name', 80) : existing.name,
@@ -97,16 +98,17 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       }
     },
 
-    listServices(establishmentId) {
-      return adminRepo.listServices(establishmentId).map((s) => ({
+    async listServices(establishmentId) {
+      const rows = await adminRepo.listServices(establishmentId);
+      return rows.map((s) => ({
         ...s,
         is_accepting_tokens: s.is_accepting_tokens === 1,
         is_active: s.is_active === 1,
       }));
     },
 
-    createService({ establishmentId, departmentId, body }) {
-      const dept = adminRepo.findDepartment(Number(departmentId), establishmentId);
+    async createService({ establishmentId, departmentId, body }) {
+      const dept = await adminRepo.findDepartment(Number(departmentId), establishmentId);
       if (!dept || dept.is_active !== 1) {
         throw new AppError(404, 'DEPARTMENT_NOT_FOUND', 'Active department not found in your establishment.');
       }
@@ -117,7 +119,7 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       if (!Number.isInteger(defaultMinutes) || defaultMinutes <= 0 || defaultMinutes > 240) {
         throw new AppError(400, 'VALIDATION_ERROR', 'default_service_minutes must be between 1 and 240.');
       }
-      const row = adminRepo.createService({
+      const row = await adminRepo.createService({
         departmentId: dept.id,
         establishmentId,
         name,
@@ -130,8 +132,8 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       return { ...row, is_accepting_tokens: row.is_accepting_tokens === 1, is_active: row.is_active === 1 };
     },
 
-    updateService({ id, establishmentId, body }) {
-      const existing = adminRepo.findService(Number(id), establishmentId);
+    async updateService({ id, establishmentId, body }) {
+      const existing = await adminRepo.findService(Number(id), establishmentId);
       if (!existing) throw new AppError(404, 'SERVICE_NOT_FOUND', 'Service not found.');
       const defaultMinutes =
         body.default_service_minutes !== undefined
@@ -144,7 +146,7 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
         body.token_prefix !== undefined
           ? cleanText(body.token_prefix, 'Token prefix', 8).toUpperCase().replace(/[^A-Z0-9]/g, '')
           : existing.token_prefix;
-      const updated = adminRepo.updateService({
+      const updated = await adminRepo.updateService({
         id: existing.id,
         establishmentId,
         name: body.name !== undefined ? cleanText(body.name, 'Service name', 100) : existing.name,
@@ -158,15 +160,16 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       return { ...updated, is_accepting_tokens: updated.is_accepting_tokens === 1, is_active: updated.is_active === 1 };
     },
 
-    listCounters(establishmentId) {
-      return adminRepo.listCounters(establishmentId).map((c) => ({ ...c, is_active: c.is_active === 1 }));
+    async listCounters(establishmentId) {
+      const rows = await adminRepo.listCounters(establishmentId);
+      return rows.map((c) => ({ ...c, is_active: c.is_active === 1 }));
     },
 
-    createCounter({ serviceId, establishmentId, body }) {
-      const svc = adminRepo.findService(Number(serviceId), establishmentId);
+    async createCounter({ serviceId, establishmentId, body }) {
+      const svc = await adminRepo.findService(Number(serviceId), establishmentId);
       if (!svc || svc.is_active !== 1) throw new AppError(404, 'SERVICE_NOT_FOUND', 'Active service not found.');
       const label = cleanText(body.label, 'Counter label', 50);
-      const row = adminRepo.createCounter({
+      const row = await adminRepo.createCounter({
         serviceId: svc.id,
         establishmentId,
         assignedUserId: null,
@@ -176,14 +179,14 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       return { ...row, is_active: row.is_active === 1 };
     },
 
-    updateCounter({ id, establishmentId, body }) {
-      const existing = adminRepo.findCounter(Number(id), establishmentId);
+    async updateCounter({ id, establishmentId, body }) {
+      const existing = await adminRepo.findCounter(Number(id), establishmentId);
       if (!existing) throw new AppError(404, 'COUNTER_NOT_FOUND', 'Counter not found.');
       const status = body.status !== undefined ? String(body.status) : existing.status;
       if (!['ACTIVE', 'PAUSED', 'CLOSED'].includes(status)) {
         throw new AppError(400, 'VALIDATION_ERROR', 'status must be ACTIVE, PAUSED, or CLOSED.');
       }
-      const updated = adminRepo.updateCounter({
+      const updated = await adminRepo.updateCounter({
         id: existing.id,
         establishmentId,
         label: body.label !== undefined ? cleanText(body.label, 'Counter label', 50) : existing.label,
@@ -195,8 +198,9 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       return { ...updated, is_active: updated.is_active === 1 };
     },
 
-    listStaff(establishmentId) {
-      return adminRepo.listStaff(establishmentId).map((u) => ({ ...u, is_active: u.is_active === 1 }));
+    async listStaff(establishmentId) {
+      const rows = await adminRepo.listStaff(establishmentId);
+      return rows.map((u) => ({ ...u, is_active: u.is_active === 1 }));
     },
 
     async createStaff({ establishmentId, body }) {
@@ -212,7 +216,7 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       const role = body.role === 'ADMIN' ? 'ADMIN' : 'STAFF';
       const passwordHash = await hashPassword(password);
       try {
-        const created = userRepo.create({
+        const created = await userRepo.create({
           publicId: `usr_${crypto.randomUUID()}`,
           establishmentId,
           fullName,
@@ -237,8 +241,8 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       }
     },
 
-    updateStaff({ publicId, establishmentId, body, currentAdminId }) {
-      const existing = adminRepo.findStaffByPublicId(publicId, establishmentId);
+    async updateStaff({ publicId, establishmentId, body, currentAdminId }) {
+      const existing = await adminRepo.findStaffByPublicId(publicId, establishmentId);
       if (!existing) throw new AppError(404, 'USER_NOT_FOUND', 'Staff member not found in your establishment.');
       const nextActive = body.is_active !== undefined ? Boolean(body.is_active) : existing.is_active === 1;
       const nextRole = body.role !== undefined ? String(body.role) : existing.role;
@@ -249,7 +253,7 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
         throw new AppError(409, 'SELF_LOCKOUT_PREVENTED', 'You cannot deactivate or demote your own admin account.');
       }
       const fullName = body.full_name !== undefined ? cleanText(body.full_name, 'Full name', 80) : existing.full_name;
-      adminRepo.updateStaff({
+      await adminRepo.updateStaff({
         id: existing.id,
         establishmentId,
         fullName,
@@ -258,7 +262,7 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
         now: nowFn().toISOString(),
       });
       if (!nextActive && sessionRepo) {
-        sessionRepo.deleteAllForUser(existing.id);
+        await sessionRepo.deleteAllForUser(existing.id);
       }
       return {
         public_id: existing.public_id,
@@ -269,12 +273,12 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       };
     },
 
-    getSettings(establishmentId) {
+    async getSettings(establishmentId) {
       return serviceRepo.getEffectiveSettings(establishmentId, null);
     },
 
-    updateSettings({ establishmentId, body }) {
-      const cur = serviceRepo.getEffectiveSettings(establishmentId, null);
+    async updateSettings({ establishmentId, body }) {
+      const cur = await serviceRepo.getEffectiveSettings(establishmentId, null);
       const minSpread = Number.parseInt(body.min_window_spread_minutes ?? cur.min_window_spread_minutes, 10);
       const maxSpread = Number.parseInt(body.max_window_spread_minutes ?? cur.max_window_spread_minutes, 10);
       if (!Number.isInteger(minSpread) || minSpread < 5 || !Number.isInteger(maxSpread) || maxSpread < minSpread || maxSpread > 120) {
@@ -304,19 +308,19 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
         max_missed_turns: Math.max(1, Math.min(10, Number.parseInt(body.max_missed_turns ?? cur.max_missed_turns, 10) || 2)),
         prefer_verified_on_call: body.prefer_verified_on_call !== undefined ? Boolean(body.prefer_verified_on_call) : cur.prefer_verified_on_call === 1,
       };
-      adminRepo.upsertDefaultSettings(establishmentId, next, nowFn().toISOString());
+      await adminRepo.upsertDefaultSettings(establishmentId, next, nowFn().toISOString());
       return serviceRepo.getEffectiveSettings(establishmentId, null);
     },
 
-    getAnalyticsSummary({ establishmentId, fromDate, toDate }) {
+    async getAnalyticsSummary({ establishmentId, fromDate, toDate }) {
       const today = nowFn().toISOString().slice(0, 10);
       const from = /^\d{4}-\d{2}-\d{2}$/.test(fromDate || '') ? fromDate : '2000-01-01';
       const to = /^\d{4}-\d{2}-\d{2}$/.test(toDate || '') ? toDate : today;
-      const { base, dur, prio } = adminRepo.getSummaryAnalytics({ establishmentId, fromDate: from, toDate: to });
-      const totalIssued = base.total_issued || 0;
-      const completed = base.completed_count || 0;
-      const cancelled = base.cancelled_count || 0;
-      const absentMissed = base.absent_missed_count || 0;
+      const { base, dur, prio } = await adminRepo.getSummaryAnalytics({ establishmentId, fromDate: from, toDate: to });
+      const totalIssued = Number(base?.total_issued || 0);
+      const completed = Number(base?.completed_count || 0);
+      const cancelled = Number(base?.cancelled_count || 0);
+      const absentMissed = Number(base?.absent_missed_count || 0);
 
       return {
         from_date: from,
@@ -326,22 +330,22 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
         cancelled_count: cancelled,
         absent_missed_count: absentMissed,
         absent_missed_rate_pct: pct(absentMissed, totalIssued),
-        verified_before_call_pct: pct(base.verified_before_call_count || 0, base.called_total_count || 0),
-        return_window_hit_rate_pct: pct(base.accuracy_hit_count || 0, base.accuracy_sample_count || 0),
-        average_service_minutes: dur.avg_seconds ? Number((dur.avg_seconds / 60).toFixed(1)) : null,
-        duration_sample_count: dur.sample_count || 0,
-        priority_override_count: prio.count || 0,
+        verified_before_call_pct: pct(Number(base?.verified_before_call_count || 0), Number(base?.called_total_count || 0)),
+        return_window_hit_rate_pct: pct(Number(base?.accuracy_hit_count || 0), Number(base?.accuracy_sample_count || 0)),
+        average_service_minutes: dur?.avg_seconds ? Number((dur.avg_seconds / 60).toFixed(1)) : null,
+        duration_sample_count: Number(dur?.sample_count || 0),
+        priority_override_count: Number(prio?.count || 0),
       };
     },
 
-    getPeakHours({ establishmentId, fromDate, toDate }) {
+    async getPeakHours({ establishmentId, fromDate, toDate }) {
       const today = nowFn().toISOString().slice(0, 10);
       const from = /^\d{4}-\d{2}-\d{2}$/.test(fromDate || '') ? fromDate : '2000-01-01';
       const to = /^\d{4}-\d{2}-\d{2}$/.test(toDate || '') ? toDate : today;
       return adminRepo.getPeakHours({ establishmentId, fromDate: from, toDate: to });
     },
 
-    getPriorityAudit({ establishmentId, limit }) {
+    async getPriorityAudit({ establishmentId, limit }) {
       const parsed = Number.parseInt(limit, 10);
       const safeLimit = Number.isInteger(parsed) ? Math.max(1, Math.min(200, parsed)) : 50;
       return adminRepo.getPriorityAudit({ establishmentId, limit: safeLimit });

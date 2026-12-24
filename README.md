@@ -10,12 +10,12 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 10 — Production readiness tooling (**Completed locally**; external hosting provider `PD-006` pending approval)
-- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` + live Staff/Admin dashboards (0 dangerous DOM sinks; `data_url` QR posters)
-- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync` + online `backup()`) + `qrcode` + `socket.io` + deterministic `predictionService` + single-service `client/dist` static serving with SPA/API CSP split + backup/restore CLIs
-- **CI/CD (`.github/workflows/ci.yml`):** Automated Node.js 24 install, client build, 48-test server suite, and 18-route SSR smoke check
-- **Tests (`tests/`):** `48/48` automated `node:test` server/security/concurrency/E2E/static-serving/backup-restore tests passing (`8.28s`) + `18/18` SSR routes verified (`tests/client/ssr-smoke.mjs`)
-- **Remaining Before Live Launch:** Choose persistent-disk HTTPS/WSS hosting provider (`PD-006` / `UA-010`), run on-device mobile HTTPS camera check (`ENV-002`), and visual spot-check (`ENV-004`)
+- **Phase:** Phase 11 — Turso / `@libsql/client` migration (**Completed locally**; live Turso cloud smoke test skipped until credentials provided)
+- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` + live Staff/Admin dashboards (unchanged; production build green)
+- **Backend (`server/`):** Express (`^4.21.2`) + unified async **`@libsql/client`** (local `file:local.db` & remote Turso via `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`) + `qrcode` + `socket.io` + deterministic `predictionService` + single-service `client/dist` serving + `db:sync` safe transfer utility
+- **CI/CD (`.github/workflows/ci.yml`):** Automated Node.js 24 install, client build, server test suite, and 18-route SSR smoke check
+- **Tests (`tests/`):** `51/51` executed `node:test` tests passing (`0` failed, `1` live Turso test skipped without cloud credentials) + `50/50` concurrent token load test (`192ms`) + `18/18` SSR routes verified
+- **Remaining Before Live Launch (Phase 12):** Provision Turso database + hosting provider (`PD-006`), run live Turso smoke test, run on-device mobile HTTPS camera check (`ENV-002`), and visual spot-check (`ENV-004`)
 
 ---
 
@@ -122,7 +122,9 @@ QueueLess/
 7. **Phase 7:** Physical return verification *(Completed — real mobile HTTPS camera check tracked under `ENV-002`)*
 8. **Phase 8:** Staff and admin dashboards *(Completed)*
 9. **Phase 9:** Testing and security *(Completed — real mobile HTTPS camera check `ENV-002` & live browser check `ENV-004` tracked for release)*
-10. **Phase 10:** Deployment and final documentation *(In Progress — local production tooling, backup/restore, CI & runbook completed; external host `PD-006` pending)*
+10. **Phase 10:** Production readiness tooling *(Completed locally)*
+11. **Phase 11:** Turso / `@libsql/client` async database migration *(Completed locally — live Turso credentials pending)*
+12. **Phase 12:** External cloud deployment (Turso + HTTPS/WSS host `PD-006`) & final verification *(Not Started — next)*
 
 ---
 

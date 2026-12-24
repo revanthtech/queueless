@@ -12,6 +12,9 @@
 - **Fixed in Phase 10:**
   - `server/src/db/backup.js` initially left `*.tmp-*-wal`/`*-shm` sidecars after `verifySqliteIntegrity` opened a WAL-mode snapshot. Fixed by normalizing backup snapshots to `PRAGMA journal_mode = DELETE;` and cleaning up sidecars in `backup.js` & `restore.js`.
   - Added `--test-timeout=15000` to `server/package.json` `test` script and explicit keep-alive connection draining (`closeAllConnections?.()`) in `p10-production.test.js` after diagnosing a test shutdown hang caused by an assertion throwing before undici bodies were drained.
+- **Fixed in Phase 11:**
+  - Eliminated `@libsql/client` `TRANSACTION_ACTIVE` races on single-connection local SQLite clients by routing local reads and explicit `transaction('write')` blocks through a unified FIFO `opChain` in `server/src/db/client.js`.
+  - Live Turso cloud integration test (`tests/server/p11-libsql-migration.test.js`) is prepared and **intentionally skipped** until `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are provided in Phase 12.
 - No known open critical/high defects. See `ENV-002`, `ENV-004`, and `UA-010` (`PD-006`) below for remaining external/manual items.
 
 ---

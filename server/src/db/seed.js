@@ -33,16 +33,16 @@ export async function seedDatabase(db, options = {}) {
   assertStrongSeedPassword(staffPassword, 'SEED_STAFF_PASSWORD');
 
   const now = new Date().toISOString();
-  const estRepo = createEstablishmentRepository(db);
-  const userRepo = createUserRepository(db);
-
   const adminHash = await hashPassword(adminPassword);
   const staffHash = await hashPassword(staffPassword);
 
-  return runInTransaction(db, (tx) => {
-    let est = estRepo.findByName(estName);
+  return runInTransaction(db, async (tx) => {
+    const estRepo = createEstablishmentRepository(tx);
+    const userRepo = createUserRepository(tx);
+
+    let est = await estRepo.findByName(estName);
     if (!est) {
-      est = estRepo.create({
+      est = await estRepo.create({
         publicId: `est_${crypto.randomUUID()}`,
         name: estName,
         category: 'CLINIC',
@@ -50,28 +50,25 @@ export async function seedDatabase(db, options = {}) {
         now,
       });
 
-      const deptId = Number(
-        tx
-          .prepare(
-            'INSERT INTO departments (establishment_id, name, description, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-          )
-          .run(est.id, 'General Medicine', 'Primary outpatient consultations', 1, now, now)
-          .lastInsertRowid,
+      const deptRes = await tx.run(
+        'INSERT INTO departments (establishment_id, name, description, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [est.id, 'General Medicine', 'Primary outpatient consultations', 1, now, now],
       );
 
-      tx.prepare(
+      await tx.run(
         'INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-      ).run(deptId, 'General Consultation', 'OPD', 10, now, now);
+        [deptRes.lastInsertRowid, 'General Consultation', 'OPD', 10, now, now],
+      );
 
-      tx.prepare('INSERT INTO queue_settings (establishment_id, service_id, updated_at) VALUES (?, NULL, ?)').run(
+      await tx.run('INSERT INTO queue_settings (establishment_id, service_id, updated_at) VALUES (?, NULL, ?)', [
         est.id,
         now,
-      );
+      ]);
     }
 
-    let adminUser = userRepo.findByEmailWithHash(adminEmail);
+    let adminUser = await userRepo.findByEmailWithHash(adminEmail);
     if (!adminUser) {
-      adminUser = userRepo.create({
+      adminUser = await userRepo.create({
         publicId: `usr_${crypto.randomUUID()}`,
         establishmentId: est.id,
         fullName: 'Seed Admin',
@@ -82,9 +79,9 @@ export async function seedDatabase(db, options = {}) {
       });
     }
 
-    let staffUser = userRepo.findByEmailWithHash(staffEmail);
+    let staffUser = await userRepo.findByEmailWithHash(staffEmail);
     if (!staffUser) {
-      staffUser = userRepo.create({
+      staffUser = await userRepo.create({
         publicId: `usr_${crypto.randomUUID()}`,
         establishmentId: est.id,
         fullName: 'Seed Staff',
@@ -108,9 +105,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (config.isProduction) {
     throw new Error('Refusing to run development db:seed in production.');
   }
-  const db = openDatabase(config.databasePath);
+  const db = await openDatabase({ url: config.databaseUrl, authToken: config.databaseAuthToken });
   try {
-    runMigrations(db);
+    await runMigrations(db);
     const result = await seedDatabase(db);
     console.log('Seed completed cleanly:', result);
   } finally {

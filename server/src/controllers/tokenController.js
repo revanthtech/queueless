@@ -1,8 +1,8 @@
 export function createTokenController({ queueService }) {
   return {
-    registerToken(req, res, next) {
+    async registerToken(req, res, next) {
       try {
-        const result = queueService.registerToken({
+        const result = await queueService.registerToken({
           qrToken: req.body?.qr_token,
           serviceId: req.body?.service_id,
           customerName: req.body?.customer_name,
@@ -19,18 +19,18 @@ export function createTokenController({ queueService }) {
       }
     },
 
-    getCustomerToken(req, res, next) {
+    async getCustomerToken(req, res, next) {
       try {
-        const token = queueService.getCustomerToken(req.params.trackingToken);
+        const token = await queueService.getCustomerToken(req.params.trackingToken);
         return res.status(200).json({ data: token });
       } catch (err) {
         return next(err);
       }
     },
 
-    verifyArrival(req, res, next) {
+    async verifyArrival(req, res, next) {
       try {
-        const result = queueService.verifyArrival({
+        const result = await queueService.verifyArrival({
           rawTrackingToken: req.params.trackingToken,
           qrToken: req.body?.qr_token,
         });
@@ -40,9 +40,9 @@ export function createTokenController({ queueService }) {
       }
     },
 
-    updatePreferences(req, res, next) {
+    async updatePreferences(req, res, next) {
       try {
-        const token = queueService.updateCustomerPreferences({
+        const token = await queueService.updateCustomerPreferences({
           rawTrackingToken: req.params.trackingToken,
           travelTimeBufferMinutes: req.body?.travel_time_buffer_minutes,
         });
@@ -52,9 +52,9 @@ export function createTokenController({ queueService }) {
       }
     },
 
-    applyServiceDelay(req, res, next) {
+    async applyServiceDelay(req, res, next) {
       try {
-        const result = queueService.applyServiceDelay({
+        const result = await queueService.applyServiceDelay({
           serviceId: req.params.serviceId,
           establishmentId: req.user.establishment_id,
           delayMinutes: req.body?.delay_minutes,
@@ -66,9 +66,9 @@ export function createTokenController({ queueService }) {
       }
     },
 
-    updateTokenPriority(req, res, next) {
+    async updateTokenPriority(req, res, next) {
       try {
-        const result = queueService.updateTokenPriority({
+        const result = await queueService.updateTokenPriority({
           publicId: req.params.publicId,
           establishmentId: req.user.establishment_id,
           newPriority: req.body?.priority_level,

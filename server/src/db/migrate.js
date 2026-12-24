@@ -223,27 +223,41 @@ CREATE INDEX IF NOT EXISTS idx_duration_samples_service ON service_duration_samp
 const MIGRATIONS = [{ id: MIGRATION_001_ID, sql: MIGRATION_001_SQL }];
 
 /**
- * Applies pending migrations idempotently inside short atomic transactions.
+ * Splits a multi-statement SQL DDL string into individual statements safely.
  */
-export function runMigrations(db) {
-  db.exec(`
+function splitStatements(sql) {
+  return sql
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Applies pending migrations idempotently inside atomic libSQL write transactions.
+ * Works identically against local `file:local.db` and remote Turso.
+ */
+export async function runMigrations(db) {
+  await db.execute(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,
       applied_at TEXT NOT NULL
-    );
+    )
   `);
 
-  const checkStmt = db.prepare('SELECT 1 FROM schema_migrations WHERE id = ?');
-  const recordStmt = db.prepare('INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)');
   const applied = [];
 
   for (const migration of MIGRATIONS) {
-    const existing = checkStmt.get(migration.id);
+    const existing = await db.get('SELECT 1 AS found FROM schema_migrations WHERE id = ?', [migration.id]);
     if (existing) continue;
 
-    runInTransaction(db, (tx) => {
-      tx.exec(migration.sql);
-      recordStmt.run(migration.id, new Date().toISOString());
+    await runInTransaction(db, async (tx) => {
+      for (const stmt of splitStatements(migration.sql)) {
+        await tx.execute(stmt);
+      }
+      await tx.run('INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)', [
+        migration.id,
+        new Date().toISOString(),
+      ]);
     });
     applied.push(migration.id);
   }
@@ -254,13 +268,13 @@ export function runMigrations(db) {
 // Allow direct execution via `npm run db:migrate`
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = loadConfig();
-  const db = openDatabase(config.databasePath);
+  const db = await openDatabase({ url: config.databaseUrl, authToken: config.databaseAuthToken });
   try {
-    const applied = runMigrations(db);
+    const applied = await runMigrations(db);
     console.log(
       applied.length > 0
-        ? `Applied migrations: ${applied.join(', ')}`
-        : 'Database schema is already up to date.',
+        ? `Applied migrations on ${config.maskedDatabaseUrl}: ${applied.join(', ')}`
+        : `Database schema on ${config.maskedDatabaseUrl} is already up to date.`,
     );
   } finally {
     closeDatabase(db);

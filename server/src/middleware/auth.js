@@ -2,18 +2,22 @@ import { AppError } from '../utils/AppError.js';
 import { parseCookies } from '../utils/cookies.js';
 
 export function attachSession({ config, authService }) {
-  return function resolveRequestSession(req, _res, next) {
+  return async function resolveRequestSession(req, _res, next) {
     if (!authService) return next();
     const cookies = parseCookies(req.headers.cookie);
     const rawToken = cookies[config.sessionCookieName];
     if (!rawToken) return next();
 
-    const resolved = authService.resolveSession(rawToken);
-    if (resolved) {
-      req.user = resolved.user;
-      req.sessionToken = rawToken;
+    try {
+      const resolved = await authService.resolveSession(rawToken);
+      if (resolved) {
+        req.user = resolved.user;
+        req.sessionToken = rawToken;
+      }
+      return next();
+    } catch (err) {
+      return next(err);
     }
-    return next();
   };
 }
 

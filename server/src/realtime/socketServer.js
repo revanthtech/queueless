@@ -75,71 +75,78 @@ export function createSocketServer({
 
   // Handshake auth: attach authenticated Staff/Admin from HttpOnly cookie when present.
   // Anonymous customers remain allowed to connect and authorize per opaque tracking_token.
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     socket.data.user = null;
     socket.data.joinedTokenRoom = null;
     socket.data.joinedPublicServiceRoom = null;
     socket.data.joinedStaffRooms = new Set();
     socket.data.joinedAdminRoom = null;
 
-    if (authService) {
-      const cookies = parseCookies(socket.handshake.headers?.cookie);
-      const rawToken = cookies[config.sessionCookieName];
-      if (rawToken) {
-        const resolved = authService.resolveSession(rawToken);
-        if (resolved) {
-          socket.data.user = resolved.user;
+    try {
+      if (authService) {
+        const cookies = parseCookies(socket.handshake.headers?.cookie);
+        const rawToken = cookies[config.sessionCookieName];
+        if (rawToken) {
+          const resolved = await authService.resolveSession(rawToken);
+          if (resolved) {
+            socket.data.user = resolved.user;
+          }
         }
       }
+      next();
+    } catch (err) {
+      next(err);
     }
-    next();
   });
 
   io.on('connection', (socket) => {
     // 1. Customer private token subscription (plus sanitized public service summary)
-    socket.on('join:token', (payload, ack) => {
-      const rawTrackingToken = typeof payload?.tracking_token === 'string' ? payload.tracking_token.trim() : '';
-      if (!TRACKING_TOKEN_RE.test(rawTrackingToken)) {
+    socket.on('join:token', async (payload, ack) => {
+      try {
+        const rawTrackingToken = typeof payload?.tracking_token === 'string' ? payload.tracking_token.trim() : '';
+        if (!TRACKING_TOKEN_RE.test(rawTrackingToken)) {
+          return reply(ack, {
+            ok: false,
+            error: { code: 'INVALID_TRACKING_TOKEN', message: 'Tracking token format is invalid.' },
+          });
+        }
+
+        const row = await tokenRepo.findByTrackingToken(rawTrackingToken);
+        if (!row) {
+          return reply(ack, {
+            ok: false,
+            error: { code: 'TOKEN_NOT_FOUND', message: 'Token could not be found.' },
+          });
+        }
+
+        if (socket.data.joinedTokenRoom && socket.data.joinedTokenRoom !== tokenRoom(rawTrackingToken)) {
+          socket.leave(socket.data.joinedTokenRoom);
+        }
+        if (
+          socket.data.joinedPublicServiceRoom &&
+          socket.data.joinedPublicServiceRoom !== publicServiceRoom(row.service_id)
+        ) {
+          socket.leave(socket.data.joinedPublicServiceRoom);
+        }
+
+        const tRoom = tokenRoom(rawTrackingToken);
+        const sRoom = publicServiceRoom(row.service_id);
+        socket.join(tRoom);
+        socket.join(sRoom);
+        socket.data.joinedTokenRoom = tRoom;
+        socket.data.joinedPublicServiceRoom = sRoom;
+
         return reply(ack, {
-          ok: false,
-          error: { code: 'INVALID_TRACKING_TOKEN', message: 'Tracking token format is invalid.' },
+          ok: true,
+          token_code: row.token_code,
+          status: row.status,
+          service_id: row.service_id,
+          token_seq: streamSeq.get(tRoom) || 0,
+          summary_seq: streamSeq.get(sRoom) || 0,
         });
+      } catch {
+        return reply(ack, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Unable to subscribe to token.' } });
       }
-
-      const row = tokenRepo.findByTrackingToken(rawTrackingToken);
-      if (!row) {
-        return reply(ack, {
-          ok: false,
-          error: { code: 'TOKEN_NOT_FOUND', message: 'Token could not be found.' },
-        });
-      }
-
-      // Leave any previously subscribed customer token room on the same socket
-      if (socket.data.joinedTokenRoom && socket.data.joinedTokenRoom !== tokenRoom(rawTrackingToken)) {
-        socket.leave(socket.data.joinedTokenRoom);
-      }
-      if (
-        socket.data.joinedPublicServiceRoom &&
-        socket.data.joinedPublicServiceRoom !== publicServiceRoom(row.service_id)
-      ) {
-        socket.leave(socket.data.joinedPublicServiceRoom);
-      }
-
-      const tRoom = tokenRoom(rawTrackingToken);
-      const sRoom = publicServiceRoom(row.service_id);
-      socket.join(tRoom);
-      socket.join(sRoom);
-      socket.data.joinedTokenRoom = tRoom;
-      socket.data.joinedPublicServiceRoom = sRoom;
-
-      return reply(ack, {
-        ok: true,
-        token_code: row.token_code,
-        status: row.status,
-        service_id: row.service_id,
-        token_seq: streamSeq.get(tRoom) || 0,
-        summary_seq: streamSeq.get(sRoom) || 0,
-      });
     });
 
     socket.on('leave:token', (_payload, ack) => {
@@ -155,51 +162,55 @@ export function createSocketServer({
     });
 
     // 2. Staff/Admin service queue room (STRICTLY verified against establishment scope)
-    socket.on('join:staff_service', (payload, ack) => {
-      const user = socket.data.user;
-      if (!user) {
-        return reply(ack, {
-          ok: false,
-          error: { code: 'UNAUTHENTICATED', message: 'Authentication required for staff queue updates.' },
-        });
-      }
-      if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
-        return reply(ack, {
-          ok: false,
-          error: { code: 'FORBIDDEN', message: 'Staff or Admin role required.' },
-        });
-      }
+    socket.on('join:staff_service', async (payload, ack) => {
+      try {
+        const user = socket.data.user;
+        if (!user) {
+          return reply(ack, {
+            ok: false,
+            error: { code: 'UNAUTHENTICATED', message: 'Authentication required for staff queue updates.' },
+          });
+        }
+        if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+          return reply(ack, {
+            ok: false,
+            error: { code: 'FORBIDDEN', message: 'Staff or Admin role required.' },
+          });
+        }
 
-      const serviceId = Number(payload?.service_id);
-      if (!Number.isInteger(serviceId) || serviceId <= 0) {
-        return reply(ack, {
-          ok: false,
-          error: { code: 'VALIDATION_ERROR', message: 'Valid service_id is required.' },
-        });
-      }
+        const serviceId = Number(payload?.service_id);
+        if (!Number.isInteger(serviceId) || serviceId <= 0) {
+          return reply(ack, {
+            ok: false,
+            error: { code: 'VALIDATION_ERROR', message: 'Valid service_id is required.' },
+          });
+        }
 
-      const service = serviceRepo.findWithScopeById(serviceId);
-      if (!service || service.is_active !== 1 || service.department_is_active !== 1) {
-        return reply(ack, {
-          ok: false,
-          error: { code: 'SERVICE_NOT_FOUND', message: 'Service could not be found.' },
-        });
-      }
+        const service = await serviceRepo.findWithScopeById(serviceId);
+        if (!service || service.is_active !== 1 || service.department_is_active !== 1) {
+          return reply(ack, {
+            ok: false,
+            error: { code: 'SERVICE_NOT_FOUND', message: 'Service could not be found.' },
+          });
+        }
 
-      if (service.establishment_id !== user.establishment_id) {
-        return reply(ack, {
-          ok: false,
-          error: {
-            code: 'ESTABLISHMENT_SCOPE_DENIED',
-            message: 'Access is restricted to your assigned establishment.',
-          },
-        });
-      }
+        if (service.establishment_id !== user.establishment_id) {
+          return reply(ack, {
+            ok: false,
+            error: {
+              code: 'ESTABLISHMENT_SCOPE_DENIED',
+              message: 'Access is restricted to your assigned establishment.',
+            },
+          });
+        }
 
-      const room = staffServiceRoom(service.id);
-      socket.join(room);
-      socket.data.joinedStaffRooms.add(room);
-      return reply(ack, { ok: true, service_id: service.id, seq: streamSeq.get(room) || 0 });
+        const room = staffServiceRoom(service.id);
+        socket.join(room);
+        socket.data.joinedStaffRooms.add(room);
+        return reply(ack, { ok: true, service_id: service.id, seq: streamSeq.get(room) || 0 });
+      } catch {
+        return reply(ack, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Unable to subscribe to service.' } });
+      }
     });
 
     socket.on('leave:staff_service', (payload, ack) => {
@@ -266,11 +277,11 @@ export function createSocketServer({
     });
   });
 
-  function buildPublicServiceSummary({ serviceId, serviceDate }) {
-    const service = serviceRepo.findWithScopeById(serviceId);
-    const waitingCount = tokenRepo.countActiveWaiting(serviceId, serviceDate);
-    const activeCounters = serviceRepo.countActiveCounters(serviceId);
-    const currentlyServingCodes = tokenRepo.getCurrentlyServingCodes(serviceId, serviceDate);
+  async function buildPublicServiceSummary({ serviceId, serviceDate }) {
+    const service = await serviceRepo.findWithScopeById(serviceId);
+    const waitingCount = await tokenRepo.countActiveWaiting(serviceId, serviceDate);
+    const activeCounters = await serviceRepo.countActiveCounters(serviceId);
+    const currentlyServingCodes = await tokenRepo.getCurrentlyServingCodes(serviceId, serviceDate);
     return {
       service_id: serviceId,
       waiting_count: waitingCount,
@@ -283,17 +294,17 @@ export function createSocketServer({
   }
 
   /**
-   * Call ONLY AFTER the SQLite transaction has committed.
+   * Call ONLY AFTER the libSQL transaction has committed.
    */
   const emitter = {
-    emitTokenMutation({ trackingToken, action, notification = null }) {
-      const row = tokenRepo.findByTrackingToken(trackingToken);
+    async emitTokenMutation({ trackingToken, action, notification = null }) {
+      const row = await tokenRepo.findByTrackingToken(trackingToken);
       if (!row) return;
 
       // 1. Private customer token update
       const tRoom = tokenRoom(row.tracking_token);
       const tokenDto = getCustomerTokenDto
-        ? getCustomerTokenDto(row)
+        ? await getCustomerTokenDto(row)
         : {
             token_code: row.token_code,
             tracking_token: row.tracking_token,
@@ -316,7 +327,7 @@ export function createSocketServer({
       const sRoom = publicServiceRoom(row.service_id);
       io.to(sRoom).emit(
         'service:summary_updated',
-        buildPublicServiceSummary({ serviceId: row.service_id, serviceDate: row.service_date }),
+        await buildPublicServiceSummary({ serviceId: row.service_id, serviceDate: row.service_date }),
       );
 
       // 3. Scoped staff room delta (uses public_id — NEVER exposes raw customer tracking_token)

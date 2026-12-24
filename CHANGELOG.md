@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.11.0-alpha] — 2026-12-24
+
+### Changed, Added & Verified — Phase 11: Turso / `@libsql/client` Async Database Migration
+
+- **ADR-018 (`@libsql/client` unified database layer):** Installed `@libsql/client` (`server/`, `+10` packages, `0` vulnerabilities) replacing synchronous `node:sqlite` (`DatabaseSync`) across all application modules. Single codebase supports local `file:local.db` and remote Turso (`TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`).
+- **Unified DB Client & Async Helpers (`server/src/config/env.js`, `server/src/db/client.js`, `.env.example`):**
+  - Added `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `DATABASE_URL` (`file:local.db` default in dev), Windows path normalization, URL credential masking (`maskDatabaseUrl`), and fail-fast prod check requiring `TURSO_AUTH_TOKEN` for remote URLs.
+  - Added async `execute()`, `get()`, `all()`, `run()` (converting bigint `lastInsertRowid` & `rowsAffected` → `changes`), `executeMultiple()`, `verifyForeignKeys()`, and `runInTransaction()` using explicit `@libsql/client` `transaction('write')` with commit/rollback, transient-conflict retries, and a unified local FIFO `opChain` preventing `TRANSACTION_ACTIVE`/`SQLITE_BUSY` on single-connection local libSQL clients.
+- **Full Async Migration:** Migrated `migrate.js`, `seed.js`, all 10 repositories (`health`, `establishment`, `user`, `session`, `qr`, `service`, `token`, `prediction`, `staff`, `admin`), all 5 services (`auth`, `qr`, `queue`, `staffQueue`, `admin`) using transaction-scoped repositories inside every write transaction, all 6 controllers, `middleware/auth.js`, `realtime/socketServer.js`, and `server.js`.
+- **Safe Data Transfer Utility (`server/src/db/syncToTurso.js`, `npm run db:sync`):** Dependency-ordered `INSERT OR IGNORE` transfer from local SQLite to Turso/libSQL with row-count and index verification (never overwrites existing data).
+- **Tests & Load Test (`tests/server/p11-libsql-migration.test.js`, `tests/server/load-test-tokens.mjs`):** Migrated all existing tests to async `@libsql/client`; added local `file:local.db` persistence/rollback tests, `syncDatabaseData` idempotency/index tests, credential-masking/prod-guard tests, an opt-in live Turso test (skipped cleanly without cloud credentials), and a standalone 50-concurrent token issuance load test.
+
+### Verified
+
+- `node --test --test-timeout=15000 tests/server/*.test.js`: **51/51 passed, 0 failed, 1 skipped** (`8399.38ms`; live Turso test skipped pending `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`).
+- `node tests/server/load-test-tokens.mjs`: **PASS** — 50/50 unique sequential tokens (`LD-001`–`LD-050`) on `file:load-local.db` in **`192ms`**.
+- `npm.cmd --prefix client run build`: **Passed** (`13.11s`, `1741` modules).
+- `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, `extractQrToken` & role nav isolation passed.
+
+---
+
 ## [0.10.0-alpha] — 2026-12-24
 
 ### Added & Hardened — Phase 10: Production Readiness Tooling

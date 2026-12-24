@@ -13,9 +13,9 @@ import { createQueueService } from '../../server/src/services/queueService.js';
 import { createApp } from '../../server/src/app.js';
 
 async function setupTokenTestEnv() {
-  const db = openDatabase(':memory:');
-  runMigrations(db);
-  let now = new Date('2026-12-24T10:00:00.000Z');
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
+  const now = new Date('2026-12-24T10:00:00.000Z');
   const nowIso = now.toISOString();
 
   const estRepo = createEstablishmentRepository(db);
@@ -23,37 +23,22 @@ async function setupTokenTestEnv() {
   const serviceRepo = createServiceRepository(db);
   const tokenRepo = createTokenRepository(db);
 
-  const estA = estRepo.create({ publicId: 'est_a', name: 'Alderwood Clinic', category: 'CLINIC', timezone: 'Asia/Kolkata', now: nowIso });
-  const estB = estRepo.create({ publicId: 'est_b', name: 'Northgate Lab', category: 'DIAGNOSTIC', timezone: 'Asia/Kolkata', now: nowIso });
+  const estA = await estRepo.create({ publicId: 'est_a', name: 'Alderwood Clinic', category: 'CLINIC', timezone: 'Asia/Kolkata', now: nowIso });
+  const estB = await estRepo.create({ publicId: 'est_b', name: 'Northgate Lab', category: 'DIAGNOSTIC', timezone: 'Asia/Kolkata', now: nowIso });
 
-  const deptA = Number(
-    db.prepare('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(estA.id, 'General Medicine', nowIso, nowIso).lastInsertRowid,
-  );
-  const svcA = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
-      .run(deptA, 'Consultation', 'OPD', 10, nowIso, nowIso).lastInsertRowid,
-  );
-  const svcPaused = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)')
-      .run(deptA, 'Paused Desk', 'PAU', 10, nowIso, nowIso).lastInsertRowid,
-  );
-  db.prepare("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)").run(svcA, nowIso);
-  db.prepare('INSERT INTO queue_settings (establishment_id, service_id, max_travel_buffer_minutes, updated_at) VALUES (?, NULL, 30, ?)').run(estA.id, nowIso);
+  const deptA = (await db.run('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [estA.id, 'General Medicine', nowIso, nowIso])).lastInsertRowid;
+  const svcA = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)', [deptA, 'Consultation', 'OPD', 10, nowIso, nowIso])).lastInsertRowid;
+  const svcPaused = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)', [deptA, 'Paused Desk', 'PAU', 10, nowIso, nowIso])).lastInsertRowid;
+  await db.run("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)", [svcA, nowIso]);
+  await db.run('INSERT INTO queue_settings (establishment_id, service_id, max_travel_buffer_minutes, updated_at) VALUES (?, NULL, 30, ?)', [estA.id, nowIso]);
 
-  const deptB = Number(
-    db.prepare('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(estB.id, 'Lab', nowIso, nowIso).lastInsertRowid,
-  );
-  const svcB = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
-      .run(deptB, 'Blood Test', 'LAB', 8, nowIso, nowIso).lastInsertRowid,
-  );
+  const deptB = (await db.run('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [estB.id, 'Lab', nowIso, nowIso])).lastInsertRowid;
+  const svcB = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, is_accepting_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)', [deptB, 'Blood Test', 'LAB', 8, nowIso, nowIso])).lastInsertRowid;
 
-  const regQrA = qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_alderwood_entry_0001', qrType: 'REGISTRATION', label: 'Main Entrance', now: nowIso });
-  const arrQrA = qrRepo.create({ establishmentId: estA.id, qrToken: 'arr_alderwood_desk_0001', qrType: 'ARRIVAL_VERIFICATION', label: 'Check-In Desk', now: nowIso });
-  const arrQrB = qrRepo.create({ establishmentId: estB.id, qrToken: 'arr_northgate_desk_0001', qrType: 'ARRIVAL_VERIFICATION', label: 'Lab Desk', now: nowIso });
-  const expArrA = qrRepo.create({
+  const regQrA = await qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_alderwood_entry_0001', qrType: 'REGISTRATION', label: 'Main Entrance', now: nowIso });
+  const arrQrA = await qrRepo.create({ establishmentId: estA.id, qrToken: 'arr_alderwood_desk_0001', qrType: 'ARRIVAL_VERIFICATION', label: 'Check-In Desk', now: nowIso });
+  const arrQrB = await qrRepo.create({ establishmentId: estB.id, qrToken: 'arr_northgate_desk_0001', qrType: 'ARRIVAL_VERIFICATION', label: 'Lab Desk', now: nowIso });
+  const expArrA = await qrRepo.create({
     establishmentId: estA.id,
     qrToken: 'arr_alderwood_expired_01',
     qrType: 'ARRIVAL_VERIFICATION',
@@ -72,7 +57,7 @@ async function setupTokenTestEnv() {
 
   const qrService = createQrService({ config, db, qrRepo, serviceRepo, nowFn: () => now });
   const queueService = createQueueService({ db, qrService, serviceRepo, tokenRepo, nowFn: () => now });
-  const app = createApp(config, { checkDb: () => true, qrService, queueService });
+  const app = createApp(config, { checkDb: async () => true, qrService, queueService });
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -89,6 +74,7 @@ async function setupTokenTestEnv() {
     expArrA,
     queueService,
     close: async () => {
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
       closeDatabase(db);
     },
@@ -106,7 +92,7 @@ test('Token issuance enforces NORMAL priority, estimated windows, buffer clamp, 
         service_id: env.svcA,
         customer_name: 'A. Rao',
         travel_time_buffer_minutes: 999,
-        priority_level: 'EMERGENCY', // must be ignored by server
+        priority_level: 'EMERGENCY',
         idempotency_key: 'idem_req_00001',
       }),
     });
@@ -115,13 +101,12 @@ test('Token issuance enforces NORMAL priority, estimated windows, buffer clamp, 
     assert.equal(body1.data.token_code, 'OPD-001');
     assert.equal(body1.data.status, 'WAITING');
     assert.equal(body1.data.priority_level, 'NORMAL');
-    assert.equal(body1.data.travel_time_buffer_minutes, 30); // clamped to max_travel_buffer_minutes
+    assert.equal(body1.data.travel_time_buffer_minutes, 30);
     assert.ok(body1.data.estimated_return_window_start);
     assert.ok(body1.data.estimated_return_window_end);
     assert.match(body1.data.tracking_token, /^trk_/);
     assert.equal(body1.meta.duplicate, false);
 
-    // Duplicate retry with same idempotency_key returns existing token without creating a second
     const res2 = await fetch(`${env.baseUrl}/api/v1/public/tokens`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -136,9 +121,8 @@ test('Token issuance enforces NORMAL priority, estimated windows, buffer clamp, 
     assert.equal(body2.data.token_code, 'OPD-001');
     assert.equal(body2.data.tracking_token, body1.data.tracking_token);
     assert.equal(body2.meta.duplicate, true);
-    assert.equal(env.db.prepare('SELECT COUNT(*) AS c FROM queue_tokens').get().c, 1);
+    assert.equal((await env.db.get('SELECT COUNT(*) AS c FROM queue_tokens')).c, 1);
 
-    // Numeric tracking IDs rejected
     const badTrack = await fetch(`${env.baseUrl}/api/v1/public/tokens/1`);
     assert.equal(badTrack.status, 400);
   } finally {
@@ -149,12 +133,14 @@ test('Token issuance enforces NORMAL priority, estimated windows, buffer clamp, 
 test('Atomic daily sequences handle 15 sequential/concurrent registrations with zero duplicates', async () => {
   const env = await setupTokenTestEnv();
   try {
-    const calls = Array.from({ length: 15 }, (_, idx) =>
-      env.queueService.registerToken({
-        qrToken: env.regQrA.qr_token,
-        serviceId: env.svcA,
-        idempotencyKey: `batch_idem_${String(idx).padStart(4, '0')}`,
-      }),
+    const calls = await Promise.all(
+      Array.from({ length: 15 }, (_, idx) =>
+        env.queueService.registerToken({
+          qrToken: env.regQrA.qr_token,
+          serviceId: env.svcA,
+          idempotencyKey: `batch_idem_${String(idx).padStart(4, '0')}`,
+        }),
+      ),
     );
     const codes = new Set(calls.map((c) => c.token.token_code));
     assert.equal(codes.size, 15);
@@ -199,13 +185,12 @@ test('Registration rejects arrival QR, cross-establishment service, and paused s
 test('Arrival verification enforces ARRIVAL_VERIFICATION type, same establishment, expiry, idempotency, and verifiable status', async () => {
   const env = await setupTokenTestEnv();
   try {
-    const reg = env.queueService.registerToken({
+    const reg = await env.queueService.registerToken({
       qrToken: env.regQrA.qr_token,
       serviceId: env.svcA,
     });
     const trackingToken = reg.token.tracking_token;
 
-    // Wrong QR type (using registration QR for arrival verification)
     const wrongType = await fetch(`${env.baseUrl}/api/v1/public/tokens/${trackingToken}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -214,7 +199,6 @@ test('Arrival verification enforces ARRIVAL_VERIFICATION type, same establishmen
     assert.equal(wrongType.status, 400);
     assert.equal((await wrongType.json()).error.code, 'INVALID_QR_TYPE');
 
-    // Cross-establishment arrival QR
     const wrongEst = await fetch(`${env.baseUrl}/api/v1/public/tokens/${trackingToken}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -223,7 +207,6 @@ test('Arrival verification enforces ARRIVAL_VERIFICATION type, same establishmen
     assert.equal(wrongEst.status, 403);
     assert.equal((await wrongEst.json()).error.code, 'QR_ESTABLISHMENT_MISMATCH');
 
-    // Expired arrival QR
     const expired = await fetch(`${env.baseUrl}/api/v1/public/tokens/${trackingToken}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -232,7 +215,6 @@ test('Arrival verification enforces ARRIVAL_VERIFICATION type, same establishmen
     assert.equal(expired.status, 410);
     assert.equal((await expired.json()).error.code, 'QR_EXPIRED');
 
-    // Valid arrival verification succeeds (also accepting full scanned URL)
     const ok = await fetch(`${env.baseUrl}/api/v1/public/tokens/${trackingToken}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -244,8 +226,7 @@ test('Arrival verification enforces ARRIVAL_VERIFICATION type, same establishmen
     assert.equal(okBody.data.already_verified, false);
     assert.ok(okBody.data.arrival_verified_at);
 
-    // Re-scan is idempotent and does not duplicate history rows
-    const historyCountBefore = env.db.prepare('SELECT COUNT(*) AS c FROM token_status_history').get().c;
+    const historyCountBefore = (await env.db.get('SELECT COUNT(*) AS c FROM token_status_history')).c;
     const rescan = await fetch(`${env.baseUrl}/api/v1/public/tokens/${trackingToken}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -253,14 +234,13 @@ test('Arrival verification enforces ARRIVAL_VERIFICATION type, same establishmen
     });
     assert.equal(rescan.status, 200);
     assert.equal((await rescan.json()).data.already_verified, true);
-    assert.equal(env.db.prepare('SELECT COUNT(*) AS c FROM token_status_history').get().c, historyCountBefore);
+    assert.equal((await env.db.get('SELECT COUNT(*) AS c FROM token_status_history')).c, historyCountBefore);
 
-    // Terminal token cannot verify arrival
-    const completed = env.queueService.registerToken({
+    const completed = await env.queueService.registerToken({
       qrToken: env.regQrA.qr_token,
       serviceId: env.svcA,
     });
-    env.db.prepare("UPDATE queue_tokens SET status = 'COMPLETED' WHERE tracking_token = ?").run(completed.token.tracking_token);
+    await env.db.run("UPDATE queue_tokens SET status = 'COMPLETED' WHERE tracking_token = ?", [completed.token.tracking_token]);
     const terminalRes = await fetch(`${env.baseUrl}/api/v1/public/tokens/${completed.token.tracking_token}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },

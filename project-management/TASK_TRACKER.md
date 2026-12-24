@@ -116,4 +116,18 @@
 | --- | --- | --- | --- | --- | --- |
 | P10-01 | Confirm hosting provider with persistent disk & HTTPS (PD-006) | Decision | Blocked | Phase 9 | Awaiting user selection of external host with persistent SQLite disk + HTTPS/WSS |
 | P10-02 | Deploy production build, configure env vars & test backups/restore | DevOps | In Progress | P10-01 | Local production tooling completed: `client/dist` static serving, SPA/API CSP, online `node:sqlite` backup/restore CLIs, CI workflow, `48/48` tests passing; awaiting live host |
-| P10-03 | Finalize documentation, screenshots, `CHANGELOG.md` & release tag | Docs | In Progress | P10-02 | `docs/DEPLOYMENT.md`, `TESTING.md`, `CHANGELOG.md`, `HANDOFF.md` updated; live screenshots & `v1.0.0` tag follow external deploy |
+| P10-03 | Finalize documentation, screenshots, `CHANGELOG.md` & release tag | Docs | In Progress | P10-02 | `docs/DEPLOYMENT.md`, `TESTING.md`, `CHANGELOG.md`, `HANDOFF.md` updated; live screenshots & `v1.0.0` tag follow Phase 12 cloud deploy |
+
+---
+
+## Phase 11: Turso Database Migration (`@libsql/client`)
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P11-01 | Install `@libsql/client` & create unified local/Turso DB config/client | Backend | Completed | Phase 10 | `ADR-018`; supports `file:local.db` & `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` (`0` vulnerabilities) |
+| P11-02 | Build async DB helpers (`execute`, `get`, `all`, `run`, tx mutex & retries) | Backend | Completed | P11-01 | Unified local FIFO `opChain` prevents `TRANSACTION_ACTIVE`/`SQLITE_BUSY`; explicit `transaction('write')` |
+| P11-03 | Migrate all repositories, services, controllers, middleware & Socket.IO to async | Full-stack | Completed | P11-02 | 10 repos, 5 services, 6 controllers, `auth.js`, `socketServer.js`, `server.js` migrated |
+| P11-04 | Enforce explicit write-transaction atomicity across queue/auth/QR mutations | Reliability | Completed | P11-03 | Transaction-scoped repos inside `runInTransaction`; rollback verified |
+| P11-05 | Port migrations, seed & add safe `db:sync` local-to-Turso transfer utility | Database | Completed | P11-02 | `syncToTurso.js` uses dependency-ordered `INSERT OR IGNORE` + row count & index verification |
+| P11-06 | Update all test suites, add Phase 11 tests & 50-concurrent load test | Testing | Completed | P11-03–P11-05 | `51/51` passed, `0` failed, `1` live Turso test skipped (no cloud creds); load test `50/50` in `192ms` |
+| P11-07 | Update `.env.example`, docs & handoff files for local + Turso | Docs | Completed | P11-06 | Ready for Phase 12 external Turso + hosting deployment |

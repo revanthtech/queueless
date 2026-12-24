@@ -18,7 +18,9 @@
 | 7 | Physical return verification | Implement second `ARRIVAL_VERIFICATION` QR flow, camera scanning, manual staff override | Completed |
 | 8 | Staff and admin dashboards | Complete live queue console, absence/requeue, priority audit, CRUD, QR posters, analytics | Completed |
 | 9 | Testing and security | Execute unit, integration, E2E, RBAC, concurrency, accessibility & real-device QR testing | Completed |
-| 10 | Deployment and final documentation | Deploy on approved host over HTTPS, backup drill, finalize docs & release notes | In Progress |
+| 10 | Deployment and final documentation | Production static serving, SQLite backup/restore CLIs, CI workflow, deployment runbook | Completed |
+| 11 | Turso / `@libsql/client` migration | Unified async DB layer for local `file:local.db` & Turso, tx integrity, `db:sync`, load test | Completed |
+| 12 | Cloud deployment & final release | Provision Turso + HTTPS/WSS host (`PD-006`), live smoke/camera check, screenshots, `v1.0.0` | Not Started |
 
 ---
 

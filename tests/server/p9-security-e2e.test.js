@@ -44,21 +44,23 @@ function makeConfig(overrides = {}) {
 
 async function setupFullStack(configOverrides = {}) {
   const config = makeConfig(configOverrides);
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
 
   const nowIso = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `INSERT INTO establishments (public_id, name, category, timezone, is_active, created_at, updated_at)
      VALUES ('est_p9_a', 'Apex Clinic', 'CLINIC', 'UTC', 1, ?, ?)`,
-  ).run(nowIso, nowIso);
-  db.prepare(
+    [nowIso, nowIso],
+  );
+  await db.run(
     `INSERT INTO establishments (public_id, name, category, timezone, is_active, created_at, updated_at)
      VALUES ('est_p9_b', 'Other Diagnostics', 'DIAGNOSTIC', 'UTC', 1, ?, ?)`,
-  ).run(nowIso, nowIso);
+    [nowIso, nowIso],
+  );
 
-  const estAId = Number(db.prepare("SELECT id FROM establishments WHERE public_id = 'est_p9_a'").get().id);
-  const estBId = Number(db.prepare("SELECT id FROM establishments WHERE public_id = 'est_p9_b'").get().id);
+  const estAId = (await db.get("SELECT id FROM establishments WHERE public_id = 'est_p9_a'")).id;
+  const estBId = (await db.get("SELECT id FROM establishments WHERE public_id = 'est_p9_b'")).id;
 
   const userRepo = createUserRepository(db);
   const sessionRepo = createSessionRepository(db);
@@ -71,7 +73,7 @@ async function setupFullStack(configOverrides = {}) {
   const adminRepo = createAdminRepository(db);
 
   const pwHash = await hashPassword('StrongPass!2026');
-  userRepo.create({
+  await userRepo.create({
     publicId: `usr_${crypto.randomUUID()}`,
     establishmentId: estAId,
     fullName: 'Admin A',
@@ -81,7 +83,7 @@ async function setupFullStack(configOverrides = {}) {
     isActive: 1,
     now: nowIso,
   });
-  userRepo.create({
+  await userRepo.create({
     publicId: `usr_${crypto.randomUUID()}`,
     establishmentId: estAId,
     fullName: 'Staff A',
@@ -91,7 +93,7 @@ async function setupFullStack(configOverrides = {}) {
     isActive: 1,
     now: nowIso,
   });
-  userRepo.create({
+  await userRepo.create({
     publicId: `usr_${crypto.randomUUID()}`,
     establishmentId: estBId,
     fullName: 'Admin B',
@@ -201,6 +203,7 @@ async function setupFullStack(configOverrides = {}) {
   }
 
   async function close() {
+    server.closeAllConnections?.();
     await realtime.close();
     await new Promise((resolve) => server.close(resolve));
     closeDatabase(db);
@@ -371,7 +374,7 @@ test('P9 Security: SQLi/XSS input handling, validation guards, zero-data analyti
     });
     assert.equal(xssRes.status, 201);
     assert.equal(xssRes.json.data.customer_name, "<script>alert(1)</script>' OR 1=1 --");
-    assert.ok(env.db.prepare('SELECT COUNT(*) AS c FROM queue_tokens').get().c === 1);
+    assert.equal((await env.db.get('SELECT COUNT(*) AS c FROM queue_tokens')).c, 1);
 
     // Staff queue and Admin staff endpoints must NEVER leak tracking_token, password_hash, or token_hash
     const staffQueue = await env.req(`/api/v1/staff/services/${svc.json.data.id}/queue`, { cookie: staff.cookie });
@@ -496,7 +499,17 @@ test('P9 E2E: full dual-QR -> Socket.IO (incl. counter & priority alerts) -> sta
     assert.equal(prefRes.json.data.travel_time_buffer_minutes, 20);
 
     // Customer verifies arrival via ARRIVAL_VERIFICATION QR -> staff receives delta
-    const staffDeltaPromise = waitForEvent(staffSock, 'queue:snapshot_delta');
+    const staffDeltaPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Timed out waiting for ARRIVAL_VERIFIED delta')), 3000);
+      function onDelta(evt) {
+        if (evt.action === 'ARRIVAL_VERIFIED') {
+          clearTimeout(timer);
+          staffSock.off('queue:snapshot_delta', onDelta);
+          resolve(evt);
+        }
+      }
+      staffSock.on('queue:snapshot_delta', onDelta);
+    });
     const arrRes = await env.req(`/api/v1/public/tokens/${aliceTrack}/verify-arrival`, {
       method: 'POST',
       body: { qr_token: arrQr.qr_token },

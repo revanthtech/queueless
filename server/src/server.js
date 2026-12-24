@@ -20,10 +20,14 @@ import { createSocketServer } from './realtime/socketServer.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
-const db = openDatabase(config.databasePath);
-const appliedMigrations = runMigrations(db);
+const db = await openDatabase({
+  url: config.databaseUrl,
+  authToken: config.databaseAuthToken,
+});
+
+const appliedMigrations = await runMigrations(db);
 if (appliedMigrations.length > 0) {
-  console.log(`Applied SQLite migrations: ${appliedMigrations.join(', ')}`);
+  console.log(`Applied libSQL migrations (${config.maskedDatabaseUrl}): ${appliedMigrations.join(', ')}`);
 }
 
 const healthRepo = createHealthRepository(db);
@@ -39,11 +43,11 @@ const adminRepo = createAdminRepository(db);
 const authService = createAuthService({ config, userRepo, sessionRepo });
 const qrService = createQrService({ config, db, qrRepo, serviceRepo });
 
-// Deferred emitter bridge so queueService and Socket.IO share the same authoritative DTO builder
+// Deferred emitter bridge so queueService/staffQueueService and Socket.IO share the same DTO builder
 let activeEmitter = null;
 const emitterProxy = {
-  emitTokenMutation(payload) {
-    if (activeEmitter) activeEmitter.emitTokenMutation(payload);
+  async emitTokenMutation(payload) {
+    if (activeEmitter) await activeEmitter.emitTokenMutation(payload);
   },
   emitPriorityAlert(payload) {
     if (activeEmitter) activeEmitter.emitPriorityAlert(payload);
@@ -100,12 +104,16 @@ const realtime = createSocketServer({
 activeEmitter = realtime.emitter;
 
 server.listen(config.port, () => {
-  console.log(`QueueLess server listening on http://localhost:${config.port} (${config.nodeEnv})`);
+  const mode = config.isRemoteDatabase ? 'Turso/remote' : 'local SQLite';
+  console.log(
+    `QueueLess server listening on http://localhost:${config.port} (${config.nodeEnv}, db=${mode}: ${config.maskedDatabaseUrl})`,
+  );
 });
 
 async function shutdown(signal) {
   console.log(`Received ${signal}; shutting down gracefully...`);
   await realtime.close();
+  server.closeAllConnections?.();
   server.close(() => {
     closeDatabase(db);
     process.exit(0);

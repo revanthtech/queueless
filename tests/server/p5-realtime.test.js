@@ -74,8 +74,8 @@ async function connectSocket(baseUrl, cookie = '') {
 }
 
 async function setupRealtimeEnv() {
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
   const now = new Date('2026-12-24T10:00:00.000Z');
   const nowIso = now.toISOString();
 
@@ -86,36 +86,24 @@ async function setupRealtimeEnv() {
   const serviceRepo = createServiceRepository(db);
   const tokenRepo = createTokenRepository(db);
 
-  const estA = estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'Asia/Kolkata', now: nowIso });
-  const estB = estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'Asia/Kolkata', now: nowIso });
+  const estA = await estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'Asia/Kolkata', now: nowIso });
+  const estB = await estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'Asia/Kolkata', now: nowIso });
 
-  const deptA = Number(
-    db.prepare('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(estA.id, 'OPD', nowIso, nowIso).lastInsertRowid,
-  );
-  const svcA = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(deptA, 'General Consult', 'OPD', 10, nowIso, nowIso).lastInsertRowid,
-  );
-  db.prepare("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)").run(svcA, nowIso);
-  db.prepare('INSERT INTO queue_settings (establishment_id, service_id, updated_at) VALUES (?, NULL, ?)').run(estA.id, nowIso);
+  const deptA = (await db.run('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [estA.id, 'OPD', nowIso, nowIso])).lastInsertRowid;
+  const svcA = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [deptA, 'General Consult', 'OPD', 10, nowIso, nowIso])).lastInsertRowid;
+  await db.run("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)", [svcA, nowIso]);
+  await db.run('INSERT INTO queue_settings (establishment_id, service_id, updated_at) VALUES (?, NULL, ?)', [estA.id, nowIso]);
 
-  const deptB = Number(
-    db.prepare('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(estB.id, 'Lab', nowIso, nowIso).lastInsertRowid,
-  );
-  const svcB = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(deptB, 'Blood Test', 'LAB', 8, nowIso, nowIso).lastInsertRowid,
-  );
+  const deptB = (await db.run('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [estB.id, 'Lab', nowIso, nowIso])).lastInsertRowid;
+  const svcB = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [deptB, 'Blood Test', 'LAB', 8, nowIso, nowIso])).lastInsertRowid;
 
-  const regQrA = qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_rt_clinic_a_0001', qrType: 'REGISTRATION', label: 'Gate A', now: nowIso });
-  const arrQrA = qrRepo.create({ establishmentId: estA.id, qrToken: 'arr_rt_clinic_a_0001', qrType: 'ARRIVAL_VERIFICATION', label: 'Desk A', now: nowIso });
+  const regQrA = await qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_rt_clinic_a_0001', qrType: 'REGISTRATION', label: 'Gate A', now: nowIso });
+  const arrQrA = await qrRepo.create({ establishmentId: estA.id, qrToken: 'arr_rt_clinic_a_0001', qrType: 'ARRIVAL_VERIFICATION', label: 'Desk A', now: nowIso });
 
   const pwHash = await hashPassword('StrongPass!2026');
-  userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
-  userRepo.create({ publicId: 'usr_adm_a', establishmentId: estA.id, fullName: 'Admin A', email: 'admin@a.local', passwordHash: pwHash, role: 'ADMIN', now: nowIso });
-  userRepo.create({ publicId: 'usr_stf_b', establishmentId: estB.id, fullName: 'Staff B', email: 'staff@b.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
+  await userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
+  await userRepo.create({ publicId: 'usr_adm_a', establishmentId: estA.id, fullName: 'Admin A', email: 'admin@a.local', passwordHash: pwHash, role: 'ADMIN', now: nowIso });
+  await userRepo.create({ publicId: 'usr_stf_b', establishmentId: estB.id, fullName: 'Staff B', email: 'staff@b.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
 
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -130,8 +118,8 @@ async function setupRealtimeEnv() {
 
   let activeEmitter = null;
   const emitterProxy = {
-    emitTokenMutation(p) {
-      if (activeEmitter) activeEmitter.emitTokenMutation(p);
+    async emitTokenMutation(p) {
+      if (activeEmitter) await activeEmitter.emitTokenMutation(p);
     },
   };
   const queueService = createQueueService({
@@ -142,7 +130,7 @@ async function setupRealtimeEnv() {
     realtimeEmitter: emitterProxy,
     nowFn: () => now,
   });
-  const app = createApp(config, { checkDb: () => true, authService, qrService, queueService });
+  const app = createApp(config, { checkDb: async () => true, authService, qrService, queueService });
   const server = http.createServer(app);
   const realtime = createSocketServer({
     httpServer: server,
@@ -179,6 +167,7 @@ async function setupRealtimeEnv() {
     queueService,
     loginCookie,
     close: async () => {
+      server.closeAllConnections?.();
       await realtime.close();
       await new Promise((resolve) => server.close(resolve));
       closeDatabase(db);
@@ -190,16 +179,16 @@ test('Authorized live updates deliver to customer, sanitized public summary, sta
   const env = await setupRealtimeEnv();
   const sockets = [];
   try {
-    const tokenA = env.queueService.registerToken({
+    const tokenA = (await env.queueService.registerToken({
       qrToken: env.regQrA.qr_token,
       serviceId: env.svcA,
       customerName: 'Secret Name A',
-    }).token;
-    const tokenB = env.queueService.registerToken({
+    })).token;
+    const tokenB = (await env.queueService.registerToken({
       qrToken: env.regQrA.qr_token,
       serviceId: env.svcA,
       customerName: 'Secret Name B',
-    }).token;
+    })).token;
 
     const staffCookie = await env.loginCookie('staff@a.local');
     const adminCookie = await env.loginCookie('admin@a.local');
@@ -226,7 +215,6 @@ test('Authorized live updates deliver to customer, sanitized public summary, sta
     const staffDeltaP = waitForEvent(staffSock, 'queue:snapshot_delta');
     const adminTickP = waitForEvent(adminSock, 'analytics:tick');
 
-    // Trigger authoritative arrival verification for Token A
     const verifyRes = await fetch(`${env.baseUrl}/api/v1/public/tokens/${tokenA.tracking_token}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -242,27 +230,21 @@ test('Authorized live updates deliver to customer, sanitized public summary, sta
       adminTickP,
     ]);
 
-    // Private customer room receives authoritative status + sequence meta
     assert.equal(updatedA.token_code, tokenA.token_code);
     assert.equal(updatedA.status, 'ARRIVED_VERIFIED');
     assert.ok(updatedA.event_id && updatedA.seq >= 1);
     assert.equal(notifA.notification_type, 'ARRIVAL_VERIFIED');
 
-    // Public service summary leaks ZERO PII / tracking tokens
     const summaryJson = JSON.stringify(summaryB);
     assert.ok(!summaryJson.includes('Secret Name A'));
     assert.ok(!summaryJson.includes(tokenA.tracking_token));
     assert.equal(summaryB.service_id, env.svcA);
 
-    // Staff room receives delta WITHOUT raw tracking_token
     const staffJson = JSON.stringify(staffDelta);
     assert.ok(!staffJson.includes(tokenA.tracking_token));
     assert.equal(staffDelta.token.status, 'ARRIVED_VERIFIED');
 
-    // Admin room receives lightweight analytics tick
     assert.equal(adminTick.action, 'ARRIVAL_VERIFIED');
-
-    // Customer B never received Customer A's private update
     assert.equal(bGotPrivateUpdate, false);
   } finally {
     sockets.forEach((s) => s.disconnect());
@@ -281,19 +263,15 @@ test('Unauthorized and cross-establishment room subscriptions are strictly denie
     const adminASock = await connectSocket(env.baseUrl, adminACookie);
     sockets.push(anonSock, staffASock, adminASock);
 
-    // Anonymous denied staff & admin rooms
     assert.equal((await emitWithAck(anonSock, 'join:staff_service', { service_id: env.svcA })).error.code, 'UNAUTHENTICATED');
     assert.equal((await emitWithAck(anonSock, 'join:admin_establishment', {})).error.code, 'UNAUTHENTICATED');
     assert.equal((await emitWithAck(anonSock, 'join:token', { tracking_token: '1' })).error.code, 'INVALID_TRACKING_TOKEN');
 
-    // Staff A denied admin room and Establishment B service room
     assert.equal((await emitWithAck(staffASock, 'join:admin_establishment', {})).error.code, 'FORBIDDEN');
     assert.equal(
       (await emitWithAck(staffASock, 'join:staff_service', { service_id: env.svcB })).error.code,
       'ESTABLISHMENT_SCOPE_DENIED',
     );
-
-    // Admin A denied Establishment B admin room override attempt
     assert.equal(
       (await emitWithAck(adminASock, 'join:admin_establishment', { establishment_id: env.estB.id })).error.code,
       'ESTABLISHMENT_SCOPE_DENIED',
@@ -308,10 +286,10 @@ test('Failed registration emits zero Socket.IO events and reconnect + REST resyn
   const env = await setupRealtimeEnv();
   const sockets = [];
   try {
-    const token = env.queueService.registerToken({
+    const token = (await env.queueService.registerToken({
       qrToken: env.regQrA.qr_token,
       serviceId: env.svcA,
-    }).token;
+    })).token;
 
     const staffCookie = await env.loginCookie('staff@a.local');
     const staffSock = await connectSocket(env.baseUrl, staffCookie);
@@ -326,18 +304,15 @@ test('Failed registration emits zero Socket.IO events and reconnect + REST resyn
       spuriousEvents += 1;
     });
 
-    // Invalid registration (wrong establishment service) must NOT emit
-    assert.throws(() => {
-      env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcB });
-    });
+    await assert.rejects(() =>
+      env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcB }),
+    );
     await new Promise((r) => setTimeout(r, 80));
     assert.equal(spuriousEvents, 0);
 
-    // Simulate client disconnect while state updates on server
     custSock.disconnect();
-    env.queueService.verifyArrival({ rawTrackingToken: token.tracking_token, qrToken: env.arrQrA.qr_token });
+    await env.queueService.verifyArrival({ rawTrackingToken: token.tracking_token, qrToken: env.arrQrA.qr_token });
 
-    // Reconnect and resync via REST
     await new Promise((resolve) => {
       custSock.once('connect', resolve);
       custSock.connect();
@@ -356,8 +331,8 @@ test('Failed registration emits zero Socket.IO events and reconnect + REST resyn
 test('shouldAcceptRealtimeEvent rejects duplicate event_ids and stale sequence numbers', () => {
   const state = { lastSeq: new Map(), seenIds: new Set() };
   assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e1', seq: 2 }), true);
-  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e1', seq: 3 }), false); // duplicate id
-  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e2', seq: 2 }), false); // equal seq
-  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e3', seq: 1 }), false); // older seq
-  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e4', seq: 3 }), true);  // strictly newer
+  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e1', seq: 3 }), false);
+  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e2', seq: 2 }), false);
+  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e3', seq: 1 }), false);
+  assert.equal(shouldAcceptRealtimeEvent(state, 'token', { event_id: 'e4', seq: 3 }), true);
 });

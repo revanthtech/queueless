@@ -27,8 +27,8 @@ function cookieHeader(res, name = 'ql_session') {
 }
 
 async function setupAdminEnv() {
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
   const now = new Date('2026-12-24T10:00:00.000Z');
   const nowIso = now.toISOString();
 
@@ -42,13 +42,13 @@ async function setupAdminEnv() {
   const staffRepo = createStaffRepository(db);
   const adminRepo = createAdminRepository(db);
 
-  const estA = estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'UTC', now: nowIso });
-  const estB = estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'UTC', now: nowIso });
+  const estA = await estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'UTC', now: nowIso });
+  const estB = await estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'UTC', now: nowIso });
 
   const pwHash = await hashPassword('StrongPass!2026');
-  const adminA = userRepo.create({ publicId: 'usr_adm_a', establishmentId: estA.id, fullName: 'Admin A', email: 'admin@a.local', passwordHash: pwHash, role: 'ADMIN', now: nowIso });
-  userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
-  userRepo.create({ publicId: 'usr_adm_b', establishmentId: estB.id, fullName: 'Admin B', email: 'admin@b.local', passwordHash: pwHash, role: 'ADMIN', now: nowIso });
+  const adminA = await userRepo.create({ publicId: 'usr_adm_a', establishmentId: estA.id, fullName: 'Admin A', email: 'admin@a.local', passwordHash: pwHash, role: 'ADMIN', now: nowIso });
+  await userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
+  await userRepo.create({ publicId: 'usr_adm_b', establishmentId: estB.id, fullName: 'Admin B', email: 'admin@b.local', passwordHash: pwHash, role: 'ADMIN', now: nowIso });
 
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -64,7 +64,7 @@ async function setupAdminEnv() {
   const staffQueueService = createStaffQueueService({ db, staffRepo, serviceRepo, tokenRepo, predictionRepo, queueService, nowFn: () => now });
   const adminService = createAdminService({ adminRepo, serviceRepo, userRepo, sessionRepo, nowFn: () => now });
 
-  const app = createApp(config, { checkDb: () => true, authService, qrService, queueService, staffQueueService, adminService });
+  const app = createApp(config, { checkDb: async () => true, authService, qrService, queueService, staffQueueService, adminService });
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -85,6 +85,7 @@ async function setupAdminEnv() {
     adminA,
     loginCookie,
     close: async () => {
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
       closeDatabase(db);
     },
@@ -97,16 +98,13 @@ test('Admin CRUD, settings validation, RBAC, and staff deactivation session revo
     const staffCookie = await env.loginCookie('staff@a.local');
     const adminCookie = await env.loginCookie('admin@a.local');
 
-    // Staff denied on admin endpoints
     assert.equal((await fetch(`${env.baseUrl}/api/v1/admin/departments`, { headers: { Cookie: staffCookie } })).status, 403);
 
-    // Empty analytics returns null rates cleanly (never NaN%)
     const emptyStats = await (await fetch(`${env.baseUrl}/api/v1/admin/analytics/summary`, { headers: { Cookie: adminCookie } })).json();
     assert.equal(emptyStats.data.total_issued, 0);
     assert.equal(emptyStats.data.return_window_hit_rate_pct, null);
     assert.equal(emptyStats.data.absent_missed_rate_pct, null);
 
-    // Create Department -> Service -> Counter
     const dept = (await (await fetch(`${env.baseUrl}/api/v1/admin/departments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: adminCookie },
@@ -128,7 +126,6 @@ test('Admin CRUD, settings validation, RBAC, and staff deactivation session revo
     })).json()).data;
     assert.equal(cnt.label, 'ECG Room 1');
 
-    // Update queue settings (invalid spread rejected, valid saved)
     const badSettings = await fetch(`${env.baseUrl}/api/v1/admin/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: adminCookie },
@@ -144,7 +141,6 @@ test('Admin CRUD, settings validation, RBAC, and staff deactivation session revo
     assert.equal(goodSettings.status, 200);
     assert.equal((await goodSettings.json()).data.max_missed_turns, 3);
 
-    // Admin cannot deactivate self
     const selfLock = await fetch(`${env.baseUrl}/api/v1/admin/staff/${env.adminA.public_id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: adminCookie },
@@ -152,7 +148,6 @@ test('Admin CRUD, settings validation, RBAC, and staff deactivation session revo
     });
     assert.equal(selfLock.status, 409);
 
-    // Create & deactivate new staff revokes active session immediately
     const newStaff = (await (await fetch(`${env.baseUrl}/api/v1/admin/staff`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: adminCookie },

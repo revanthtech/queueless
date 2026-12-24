@@ -44,8 +44,8 @@ function waitForEvent(socket, eventName, timeoutMs = 2000) {
 }
 
 async function setupStaffTestEnv() {
-  const db = openDatabase(':memory:');
-  runMigrations(db);
+  const db = await openDatabase(':memory:');
+  await runMigrations(db);
   let now = new Date('2026-12-24T10:00:00.000Z');
   const nowIso = now.toISOString();
 
@@ -58,30 +58,20 @@ async function setupStaffTestEnv() {
   const predictionRepo = createPredictionRepository(db);
   const staffRepo = createStaffRepository(db);
 
-  const estA = estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'UTC', now: nowIso });
-  const estB = estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'UTC', now: nowIso });
+  const estA = await estRepo.create({ publicId: 'est_a', name: 'Clinic A', category: 'CLINIC', timezone: 'UTC', now: nowIso });
+  const estB = await estRepo.create({ publicId: 'est_b', name: 'Clinic B', category: 'CLINIC', timezone: 'UTC', now: nowIso });
 
-  const deptA = Number(
-    db.prepare('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(estA.id, 'OPD', nowIso, nowIso).lastInsertRowid,
-  );
-  const svcA = Number(
-    db.prepare('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(deptA, 'Consult', 'OPD', 10, nowIso, nowIso).lastInsertRowid,
-  );
-  const cnt1 = Number(
-    db.prepare("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)").run(svcA, nowIso).lastInsertRowid,
-  );
-  const cnt2 = Number(
-    db.prepare("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 2', 'ACTIVE', 1, ?)").run(svcA, nowIso).lastInsertRowid,
-  );
-  db.prepare('INSERT INTO queue_settings (establishment_id, service_id, missed_turn_policy, requeue_offset_positions, max_missed_turns, updated_at) VALUES (?, NULL, ?, 1, 2, ?)').run(estA.id, 'REQUEUE_OFFSET', nowIso);
+  const deptA = (await db.run('INSERT INTO departments (establishment_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [estA.id, 'OPD', nowIso, nowIso])).lastInsertRowid;
+  const svcA = (await db.run('INSERT INTO services (department_id, name, token_prefix, default_service_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [deptA, 'Consult', 'OPD', 10, nowIso, nowIso])).lastInsertRowid;
+  const cnt1 = (await db.run("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 1', 'ACTIVE', 1, ?)", [svcA, nowIso])).lastInsertRowid;
+  const cnt2 = (await db.run("INSERT INTO service_counters (service_id, label, status, is_active, updated_at) VALUES (?, 'Room 2', 'ACTIVE', 1, ?)", [svcA, nowIso])).lastInsertRowid;
+  await db.run('INSERT INTO queue_settings (establishment_id, service_id, missed_turn_policy, requeue_offset_positions, max_missed_turns, updated_at) VALUES (?, NULL, ?, 1, 2, ?)', [estA.id, 'REQUEUE_OFFSET', nowIso]);
 
-  const regQrA = qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_staff_a_0001', qrType: 'REGISTRATION', label: 'Main Gate', now: nowIso });
+  const regQrA = await qrRepo.create({ establishmentId: estA.id, qrToken: 'reg_staff_a_0001', qrType: 'REGISTRATION', label: 'Main Gate', now: nowIso });
 
   const pwHash = await hashPassword('StrongPass!2026');
-  userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
-  userRepo.create({ publicId: 'usr_stf_b', establishmentId: estB.id, fullName: 'Staff B', email: 'staff@b.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
+  await userRepo.create({ publicId: 'usr_stf_a', establishmentId: estA.id, fullName: 'Staff A', email: 'staff@a.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
+  await userRepo.create({ publicId: 'usr_stf_b', establishmentId: estB.id, fullName: 'Staff B', email: 'staff@b.local', passwordHash: pwHash, role: 'STAFF', now: nowIso });
 
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -103,7 +93,7 @@ async function setupStaffTestEnv() {
 
   const queueService = createQueueService({ db, qrService, serviceRepo, tokenRepo, predictionRepo, realtimeEmitter: emitterProxy, nowFn: () => now });
   const staffQueueService = createStaffQueueService({ db, staffRepo, serviceRepo, tokenRepo, predictionRepo, queueService, realtimeEmitter: emitterProxy, nowFn: () => now });
-  const app = createApp(config, { checkDb: () => true, authService, qrService, queueService, staffQueueService });
+  const app = createApp(config, { checkDb: async () => true, authService, qrService, queueService, staffQueueService });
   const server = http.createServer(app);
   const realtime = createSocketServer({ httpServer: server, config, authService, serviceRepo, tokenRepo, getCustomerTokenDto: (r) => queueService.buildCustomerTokenDto(r) });
   activeEmitter = realtime.emitter;
@@ -135,6 +125,7 @@ async function setupStaffTestEnv() {
       now = new Date(now.getTime() + ms);
     },
     close: async () => {
+      server.closeAllConnections?.();
       await realtime.close();
       await new Promise((resolve) => server.close(resolve));
       closeDatabase(db);
@@ -145,12 +136,11 @@ async function setupStaffTestEnv() {
 test('P7-03: Manual staff arrival override requires reason, audits immutably, rejects duplicates & cross-establishment', async () => {
   const env = await setupStaffTestEnv();
   try {
-    const tok = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
-    const row = env.db.prepare('SELECT public_id, id FROM queue_tokens WHERE tracking_token = ?').get(tok.tracking_token);
+    const tok = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const row = await env.db.get('SELECT public_id, id FROM queue_tokens WHERE tracking_token = ?', [tok.tracking_token]);
     const staffACookie = await env.loginCookie('staff@a.local');
     const staffBCookie = await env.loginCookie('staff@b.local');
 
-    // Unauthenticated denied
     const unauth = await fetch(`${env.baseUrl}/api/v1/staff/tokens/${row.public_id}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
@@ -158,7 +148,6 @@ test('P7-03: Manual staff arrival override requires reason, audits immutably, re
     });
     assert.equal(unauth.status, 401);
 
-    // Cross-establishment denied (not found in Est B)
     const cross = await fetch(`${env.baseUrl}/api/v1/staff/tokens/${row.public_id}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffBCookie },
@@ -166,7 +155,6 @@ test('P7-03: Manual staff arrival override requires reason, audits immutably, re
     });
     assert.equal(cross.status, 404);
 
-    // Missing reason rejected
     const noReason = await fetch(`${env.baseUrl}/api/v1/staff/tokens/${row.public_id}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffACookie },
@@ -174,7 +162,6 @@ test('P7-03: Manual staff arrival override requires reason, audits immutably, re
     });
     assert.equal(noReason.status, 400);
 
-    // Valid override succeeds & records immutable audit entry
     const ok = await fetch(`${env.baseUrl}/api/v1/staff/tokens/${row.public_id}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffACookie },
@@ -185,14 +172,13 @@ test('P7-03: Manual staff arrival override requires reason, audits immutably, re
     assert.equal(body.status, 'ARRIVED_VERIFIED');
     assert.equal(body.manual_override, true);
 
-    const history = env.db.prepare('SELECT * FROM token_status_history WHERE token_id = ? ORDER BY id DESC LIMIT 1').get(row.id);
+    const history = await env.db.get('SELECT * FROM token_status_history WHERE token_id = ? ORDER BY id DESC LIMIT 1', [row.id]);
     assert.equal(history.to_status, 'ARRIVED_VERIFIED');
     assert.equal(history.actor_type, 'STAFF');
     assert.ok(history.actor_user_id);
     assert.equal(history.reason, 'Customer phone battery dead');
     assert.match(history.metadata_json, /manual_override/);
 
-    // Duplicate manual verify rejected with 409
     const dup = await fetch(`${env.baseUrl}/api/v1/staff/tokens/${row.public_id}/verify-arrival`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffACookie },
@@ -208,10 +194,10 @@ test('Staff full lifecycle: Call Next prefers verified arrival, starts/completes
   const env = await setupStaffTestEnv();
   const sockets = [];
   try {
-    const t1 = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
-    const t2 = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
-    const row1 = env.db.prepare('SELECT public_id FROM queue_tokens WHERE tracking_token = ?').get(t1.tracking_token);
-    const row2 = env.db.prepare('SELECT public_id, id FROM queue_tokens WHERE tracking_token = ?').get(t2.tracking_token);
+    const t1 = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const t2 = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const row1 = await env.db.get('SELECT public_id FROM queue_tokens WHERE tracking_token = ?', [t1.tracking_token]);
+    const row2 = await env.db.get('SELECT public_id, id FROM queue_tokens WHERE tracking_token = ?', [t2.tracking_token]);
 
     const staffCookie = await env.loginCookie('staff@a.local');
     const post = (path, body = {}) =>
@@ -221,7 +207,6 @@ test('Staff full lifecycle: Call Next prefers verified arrival, starts/completes
         body: JSON.stringify(body),
       });
 
-    // Verify t2 manually so Call Next picks verified t2 ahead of unverified t1
     assert.equal((await post(`/api/v1/staff/tokens/${row2.public_id}/verify-arrival`, { reason: 'At desk' })).status, 200);
 
     const custSock = createClient(env.baseUrl, { transports: ['websocket'], forceNew: true });
@@ -235,24 +220,20 @@ test('Staff full lifecycle: Call Next prefers verified arrival, starts/completes
     assert.equal((await callRes.json()).data.token_code, t2.token_code);
     assert.equal((await calledP).status, 'CALLED');
 
-    // Second Call Next gets t1 (never double-assigns t2!)
     const callRes2 = await post(`/api/v1/staff/services/${env.svcA}/call-next`, { counter_id: env.cnt2 });
     assert.equal(callRes2.status, 200);
     assert.equal((await callRes2.json()).data.token_code, t1.token_code);
 
-    // Invalid jump (CALLED -> COMPLETED directly) rejected
     assert.equal((await post(`/api/v1/staff/tokens/${row2.public_id}/complete`)).status, 409);
 
-    // Start -> advance 9 min -> Complete records clean duration sample
     assert.equal((await post(`/api/v1/staff/tokens/${row2.public_id}/start-service`)).status, 200);
     env.advanceMs(9 * 60 * 1000);
     assert.equal((await post(`/api/v1/staff/tokens/${row2.public_id}/complete`)).status, 200);
 
-    const sample = env.db.prepare('SELECT * FROM service_duration_samples WHERE token_id = ?').get(row2.id);
+    const sample = await env.db.get('SELECT * FROM service_duration_samples WHERE token_id = ?', [row2.id]);
     assert.equal(sample.duration_seconds, 540);
     assert.equal(sample.is_outlier, 0);
 
-    // Manual verify on completed token fails with 409
     assert.equal((await post(`/api/v1/staff/tokens/${row2.public_id}/verify-arrival`, { reason: 'Too late' })).status, 409);
     assert.ok(row1.public_id);
   } finally {
@@ -272,24 +253,20 @@ test('Absence, requeue offset, max missed turns, walk-in assist, and counter pau
         body: JSON.stringify(body),
       });
 
-    // Walk-in assist creates token without QR
     const walkIn = await post(`/api/v1/staff/services/${env.svcA}/tokens/walk-in`, { customer_name: 'Senior Guest' });
     assert.equal(walkIn.status, 201);
     const wData = (await walkIn.json()).data;
     assert.equal(wData.token_code, 'OPD-001');
 
-    // Mark absent #1 -> requeue succeeds
     assert.equal((await post(`/api/v1/staff/tokens/${wData.public_id}/mark-absent`)).status, 200);
     assert.equal((await post(`/api/v1/staff/tokens/${wData.public_id}/requeue`)).status, 200);
 
-    // Mark absent #2 -> reaches max_missed_turns=2 -> requeue transitions to terminal MISSED
     assert.equal((await post(`/api/v1/staff/tokens/${wData.public_id}/mark-absent`)).status, 200);
     const rq2 = await post(`/api/v1/staff/tokens/${wData.public_id}/requeue`);
     assert.equal(rq2.status, 200);
     assert.equal((await rq2.json()).data.status, 'MISSED');
 
-    // Pausing both counters clears return window safely to null
-    const tok = env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA }).token;
+    const tok = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
     assert.ok(tok.estimated_return_window_start);
 
     for (const cid of [env.cnt1, env.cnt2]) {
@@ -300,7 +277,7 @@ test('Absence, requeue offset, max missed turns, walk-in assist, and counter pau
       });
       assert.equal(pRes.status, 200);
     }
-    const afterPause = env.queueService.getCustomerToken(tok.tracking_token);
+    const afterPause = await env.queueService.getCustomerToken(tok.tracking_token);
     assert.equal(afterPause.estimated_return_window_start, null);
     assert.equal(afterPause.active_counters, 0);
   } finally {

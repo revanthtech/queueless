@@ -1,7 +1,7 @@
 export function createStaffController({ staffQueueService }) {
-  const wrap = (fn) => (req, res, next) => {
+  const wrap = (fn) => async (req, res, next) => {
     try {
-      const data = fn(req);
+      const data = await fn(req);
       return res.status(200).json({ data });
     } catch (err) {
       return next(err);
@@ -26,9 +26,9 @@ export function createStaffController({ staffQueueService }) {
         actor: req.user,
       }),
     ),
-    createWalkIn(req, res, next) {
+    async createWalkIn(req, res, next) {
       try {
-        const data = staffQueueService.createWalkInToken({
+        const data = await staffQueueService.createWalkInToken({
           serviceId: req.params.serviceId,
           establishmentId: req.user.establishment_id,
           customerName: req.body?.customer_name,

@@ -1,31 +1,23 @@
 export function createEstablishmentRepository(db) {
-  const findByIdStmt = db.prepare(
-    'SELECT id, public_id, name, category, address, timezone, is_active, created_at, updated_at FROM establishments WHERE id = ?',
-  );
-  const findByPublicIdStmt = db.prepare(
-    'SELECT id, public_id, name, category, address, timezone, is_active, created_at, updated_at FROM establishments WHERE public_id = ?',
-  );
-  const findByNameStmt = db.prepare(
-    'SELECT id, public_id, name, category, address, timezone, is_active, created_at, updated_at FROM establishments WHERE name = ?',
-  );
-  const insertStmt = db.prepare(`
-    INSERT INTO establishments (public_id, name, category, address, timezone, is_active, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const selectCols = 'id, public_id, name, category, address, timezone, is_active, created_at, updated_at';
 
   return {
-    findById(id) {
-      return findByIdStmt.get(id) || null;
+    async findById(id) {
+      return db.get(`SELECT ${selectCols} FROM establishments WHERE id = ?`, [id]);
     },
-    findByPublicId(publicId) {
-      return findByPublicIdStmt.get(publicId) || null;
+    async findByPublicId(publicId) {
+      return db.get(`SELECT ${selectCols} FROM establishments WHERE public_id = ?`, [publicId]);
     },
-    findByName(name) {
-      return findByNameStmt.get(name) || null;
+    async findByName(name) {
+      return db.get(`SELECT ${selectCols} FROM establishments WHERE name = ?`, [name]);
     },
-    create({ publicId, name, category, address = null, timezone = 'UTC', isActive = 1, now }) {
-      const result = insertStmt.run(publicId, name, category, address, timezone, isActive ? 1 : 0, now, now);
-      return findByIdStmt.get(Number(result.lastInsertRowid));
+    async create({ publicId, name, category, address = null, timezone = 'UTC', isActive = 1, now }) {
+      const result = await db.run(
+        `INSERT INTO establishments (public_id, name, category, address, timezone, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [publicId, name, category, address, timezone, isActive ? 1 : 0, now, now],
+      );
+      return db.get(`SELECT ${selectCols} FROM establishments WHERE id = ?`, [result.lastInsertRowid]);
     },
   };
 }

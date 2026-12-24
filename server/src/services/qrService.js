@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import { AppError } from '../utils/AppError.js';
 import { runInTransaction } from '../db/client.js';
+import { createQrRepository } from '../repositories/qrRepository.js';
 import { computeInitialReturnWindow, formatServiceDate } from '../utils/returnWindow.js';
 
 const VALID_QR_TYPES = new Set(['REGISTRATION', 'ARRIVAL_VERIFICATION']);
@@ -16,13 +17,11 @@ export function normalizeQrTokenInput(raw) {
   const trimmed = raw.trim();
   if (!trimmed) return '';
 
-  // Support scanning either the raw opaque token or the full QueueLess URL containing it.
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     try {
       const parsed = new URL(trimmed);
       const segments = parsed.pathname.split('/').filter(Boolean);
-      const candidate = segments[segments.length - 1] || '';
-      return candidate;
+      return segments[segments.length - 1] || '';
     } catch {
       return '';
     }
@@ -79,13 +78,13 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
   /**
    * Authoritative server-side QR validator shared by Registration and Arrival Verification flows.
    */
-  function validateQrToken({ rawToken, expectedType, expectedEstablishmentId = null }) {
+  async function validateQrToken({ rawToken, expectedType, expectedEstablishmentId = null }) {
     const qrToken = normalizeQrTokenInput(rawToken);
     if (!qrToken || qrToken.length < 10 || qrToken.length > 120 || !/^[a-zA-Z0-9_-]+$/.test(qrToken)) {
       throw new AppError(400, 'INVALID_QR_TOKEN', 'This QR code format is not recognized.');
     }
 
-    const record = qrRepo.findByToken(qrToken);
+    const record = await qrRepo.findByToken(qrToken);
     if (!record) {
       throw new AppError(404, 'QR_NOT_FOUND', 'This QR code is not valid or could not be found.');
     }
@@ -138,11 +137,11 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
     validateQrToken,
     buildQrUrl,
 
-    getRegistrationPayload(rawToken) {
-      const qr = validateQrToken({ rawToken, expectedType: 'REGISTRATION' });
+    async getRegistrationPayload(rawToken) {
+      const qr = await validateQrToken({ rawToken, expectedType: 'REGISTRATION' });
       const now = nowFn();
       const serviceDate = formatServiceDate(now, qr.establishment_timezone);
-      const rows = serviceRepo.listActiveByEstablishment(qr.establishment_id, serviceDate);
+      const rows = await serviceRepo.listActiveByEstablishment(qr.establishment_id, serviceDate);
       const filteredRows = rows.filter((row) => {
         if (qr.service_id) return row.service_id === qr.service_id;
         if (qr.department_id) return row.department_id === qr.department_id;
@@ -159,7 +158,7 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
             services: [],
           });
         }
-        const settings = serviceRepo.getEffectiveSettings(qr.establishment_id, row.service_id);
+        const settings = await serviceRepo.getEffectiveSettings(qr.establishment_id, row.service_id);
         const window = computeInitialReturnWindow({
           now,
           tokensAhead: row.waiting_count,
@@ -203,7 +202,7 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
     },
 
     async listAdminQrCodes({ establishmentId, includeImages = false, format = 'both' }) {
-      const rows = qrRepo.listByEstablishment(establishmentId);
+      const rows = await qrRepo.listByEstablishment(establishmentId);
       if (!includeImages) {
         return rows.map((row) => formatAdminQrDto(row));
       }
@@ -226,11 +225,11 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
 
       let resolvedDeptId = departmentId ? Number(departmentId) : null;
       const resolvedServiceId = serviceId ? Number(serviceId) : null;
-      if (resolvedDeptId !== null && !serviceRepo.findDepartmentInEstablishment(resolvedDeptId, establishmentId)) {
+      if (resolvedDeptId !== null && !(await serviceRepo.findDepartmentInEstablishment(resolvedDeptId, establishmentId))) {
         throw new AppError(400, 'INVALID_DEPARTMENT', 'Department does not belong to your establishment.');
       }
       if (resolvedServiceId !== null) {
-        const svc = serviceRepo.findWithScopeById(resolvedServiceId);
+        const svc = await serviceRepo.findWithScopeById(resolvedServiceId);
         if (!svc || svc.establishment_id !== establishmentId) {
           throw new AppError(400, 'INVALID_SERVICE', 'Service does not belong to your establishment.');
         }
@@ -246,7 +245,7 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
         normalizedExpiry = d.toISOString();
       }
 
-      const row = qrRepo.create({
+      const row = await qrRepo.create({
         establishmentId,
         departmentId: resolvedDeptId,
         serviceId: resolvedServiceId,
@@ -268,13 +267,14 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
         throw new AppError(400, 'INVALID_QR_ID', 'Invalid QR code identifier.');
       }
 
-      const created = runInTransaction(db, () => {
-        const existing = qrRepo.findScopedById(targetId, establishmentId);
+      const created = await runInTransaction(db, async (tx) => {
+        const txQrRepo = createQrRepository(tx);
+        const existing = await txQrRepo.findScopedById(targetId, establishmentId);
         if (!existing) {
           throw new AppError(404, 'QR_NOT_FOUND', 'QR code not found in your establishment.');
         }
-        qrRepo.revoke(existing.id, establishmentId);
-        return qrRepo.create({
+        await txQrRepo.revoke(existing.id, establishmentId);
+        return txQrRepo.create({
           establishmentId,
           departmentId: existing.department_id,
           serviceId: existing.service_id,
@@ -291,16 +291,16 @@ export function createQrService({ config, db, qrRepo, serviceRepo, nowFn = () =>
       return formatAdminQrDto(created, images);
     },
 
-    revokeAdminQrCode({ id, establishmentId }) {
+    async revokeAdminQrCode({ id, establishmentId }) {
       const targetId = Number(id);
       if (!Number.isInteger(targetId) || targetId <= 0) {
         throw new AppError(400, 'INVALID_QR_ID', 'Invalid QR code identifier.');
       }
-      const existing = qrRepo.findScopedById(targetId, establishmentId);
+      const existing = await qrRepo.findScopedById(targetId, establishmentId);
       if (!existing) {
         throw new AppError(404, 'QR_NOT_FOUND', 'QR code not found in your establishment.');
       }
-      qrRepo.revoke(targetId, establishmentId);
+      await qrRepo.revoke(targetId, establishmentId);
       return formatAdminQrDto({ ...existing, is_active: 0 });
     },
   };
