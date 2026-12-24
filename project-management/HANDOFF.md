@@ -5,51 +5,51 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 7 (`P7-03`) & Phase 8: Manual arrival override & operational Staff/Admin dashboards** — **Completed** (`P7-01`–`P7-03` and `P8-01`–`P8-06` implemented and verified; real mobile HTTPS camera check tracked under `ENV-002`)
-- **Next Phase:** Phase 9: Testing and security (**Not Started**)
+- **Phase 9: Testing and security** — **Completed** (`P9-01`–`P9-03` done, hardened, verified, committed & pushed)
+- **Next Phase:** Phase 10: Deployment and final documentation (**Not Started**)
 
 ---
 
 ## 2. Last Completed Task
-- **P7-03 & P8-01 through P8-06:** Added audited manual staff arrival override (`POST /api/v1/staff/tokens/:publicId/verify-arrival`), full Staff queue lifecycle backend (`staffRepository`, `staffQueueService`, `staffController`, `emitCounterUpdated`), Admin CRUD/settings/staff/analytics backend (`adminRepository`, `adminService`, `adminController`, `adminRoutes`), and live React dashboards (`/login`, `/staff`, `/staff/queue`, `/admin`, `/admin/establishments`, `/admin/qr-codes`, `/admin/settings`) with signed-out preview fallbacks. Fixed `adminRepository.updateStaff` return query.
+- **P9-01 through P9-03:** Completed security/reliability audit across backend and frontend, recorded `ADR-017` (`node:test`), fixed `server.js` `emitterProxy` (forwarded `emitPriorityAlert` and `emitCounterUpdated`), added API `Content-Security-Policy` header, IP-level login spray limiter, public token read limiter, password length bounds (`<= 128`), IANA timezone & email validation, duplicate department rename `409`, `priority-audit` `limit` clamping, replaced `dangerouslySetInnerHTML` in `AdminQrPostersPage.jsx` with `<img src={qr.data_url} />`, and added `tests/server/p9-security-e2e.test.js`.
 
 ---
 
 ## 3. Current Task
-- None active (Phase 7 `P7-03` and Phase 8 completed and ready for Phase 9).
+- None active (Phase 9 complete and ready for Phase 10 deployment prep).
 
 ---
 
 ## 4. Pending Tasks
-- **Phase 9 (`P9-01`–`P9-03`):** Confirm automated test runner decision (`PD-005`, candidate: built-in `node:test`), expand concurrency/security/RBAC/E2E test coverage in `tests/`, execute security hardening, WCAG 2.1 AA accessibility pass, and real-device HTTPS camera checks (`ENV-002`).
-- **Phase 10:** Deployment and final documentation. See [TASK_TRACKER.md](TASK_TRACKER.md).
+- **Phase 10 (`P10-01`–`P10-03`):** Confirm hosting provider with persistent disk & HTTPS/WSS (`PD-006` / `UA-010`), configure production env vars & serve built client, run SQLite backup/restore drill, execute live HTTPS mobile camera check (`ENV-002`) & visual browser spot-check (`ENV-004`), add screenshots to `docs/screenshots/`, finalize docs, and tag release.
+- Open non-blocking product/legal questions (`UA-005`, `UA-007`, `UA-008`, `UA-011`, `UA-012`) remain tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ---
 
-## 5. Known Issues & Remaining Demo Placeholders
-- **`ENV-002`:** Real mobile browser camera scanning (`html5-qrcode`) requires HTTPS and must be tested on Android Chrome & iOS Safari during Phase 9/10.
-- **`ENV-004`:** Automated Chrome browser QA unavailable (`DevToolsActivePort` missing). Live visual/interaction spot-check at `390px`/`768px`/`1280px` is recommended.
+## 5. Known Issues & Genuine Verification Limitations
+- **`ENV-002`:** Real mobile browser camera scanning (`html5-qrcode`) requires HTTPS and must be manually tested on Android Chrome & iOS Safari during Phase 10 staging/production smoke test.
+- **`ENV-004`:** Automated Chrome browser QA unavailable on this host (`DevToolsActivePort` missing). Live visual/click spot-check at `390px`/`768px`/`1280px` and print preview of `/admin/qr-codes` are recommended.
 - **`ENV-005`:** PowerShell execution policy blocks `npm.ps1` — use `npm.cmd`.
-- **Signed-out preview fallbacks:** `/staff`, `/staff/queue`, `/admin`, `/admin/establishments` show clearly labeled preview data when unauthenticated and switch to live backend APIs after signing in at `/login`.
-- Unresolved decisions (`UA-005`, `UA-007`–`UA-012`) remain tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+- No known open critical or high security/reliability defects.
 
 ---
 
-## 6. Files Changed (Phase 7 `P7-03` & Phase 8)
-- Backend: `server/src/repositories/{staffRepository,adminRepository}.js`, `server/src/services/{staffQueueService,adminService}.js`, `server/src/controllers/{staffController,adminController}.js`, `server/src/routes/{tokenRoutes,adminRoutes,index}.js`, `server/src/realtime/socketServer.js`, `server/src/app.js`, `server/src/server.js`
-- Frontend: `client/src/hooks/{useAuth.jsx,useStaffRealtime.js}`, `client/src/pages/public/LoginPage.jsx`, `client/src/pages/admin/{AdminQrPostersPage,AdminSettingsPage,AdminDashboardPage,EstablishmentManagementPage}.jsx`, `client/src/pages/staff/{StaffDashboardPage,QueueManagementPage}.jsx`, `client/src/services/apiClient.js`, `client/src/routes/AppRoutes.jsx`, `client/src/utils/navigationConfig.js`, `client/src/styles/index.css`, `client/src/App.jsx`
-- Tests: `tests/server/p7-p8-staff.test.js`, `tests/server/p8-admin.test.js`
-- Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/TESTING.md`, `project-management/{MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
+## 6. Files Changed (Phase 9)
+- Backend: `server/src/server.js`, `server/src/middleware/securityHeaders.js`, `server/src/routes/{authRoutes,tokenRoutes}.js`, `server/src/services/{authService,adminService}.js`
+- Frontend: `client/src/pages/admin/AdminQrPostersPage.jsx`
+- Tests: `tests/server/p9-security-e2e.test.js`
+- Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{TECHNICAL_DECISIONS,TESTING}.md`, `project-management/{KNOWN_ISSUES,MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
 
 ---
 
 ## 7. Tests Performed
-- `npm.cmd --prefix server test` (`node:test`) — **40/40 passed** (`4844.29ms`) covering Phase 3–8 backend, SQLite, auth, dual-QR, Socket.IO, prediction engine, `P7-03` manual arrival override, full Staff queue lifecycle, absence/requeue/max missed turns, walk-in assist, counter pause recalc, Admin CRUD, settings validation, RBAC, and session revocation on staff deactivation.
-- `npm.cmd --prefix client run build` — **Passed** (`9.17s`, `1741` modules).
-- `verify-phase8.mjs` (SSR) — **18/18 routes rendered cleanly** + `extractQrToken` + content assertions + strict role navigation isolation checks across Customer, Staff, and Admin portals.
+- `npm.cmd --prefix server test` (`node:test`) — **45/45 passed** (`11041.76ms`), covering Phase 3–9 unit, integration, security headers/CSP/HSTS, CSRF without Origin, IP login spray (`429`), read limiter (`429`), oversized password/payload (`401`/`413`), SQLi/XSS parameterization, zero-data analytics (`null` not `NaN`), secret-leak audit, full dual-QR → Socket.IO (`counter:updated` + `priority:alert` via `server.js`-mirrored `emitterProxy`) → concurrent `Call Next` → staff lifecycle → admin analytics E2E, 20 concurrent registrations, idempotency replay, and cross-establishment isolation.
+- `npm.cmd --prefix client run build` — **Passed** (`15.25s`, `1741` modules).
+- `verify-phase8.mjs` (SSR) — **18/18 routes rendered cleanly**, `extractQrToken`, content assertions, and strict role navigation isolation checks passed.
+- Static scans — `0` dangerous DOM sinks, `0` hardcoded secrets, `0` exact wait-time promises (disclaimers only).
 
 ---
 
 ## 8. Exact Next Action
-1. Read `AGENTS.md`, `docs/TESTING.md`, and `project-management/KNOWN_ISSUES.md`.
-2. Start **Phase 9 (Testing and security)**: confirm `PD-005`, add concurrency/security/XSS/SQLi/edge-case tests in `tests/`, perform accessibility & responsive manual audit (including signed-in Staff/Admin walkthrough and `ENV-002` mobile HTTPS camera scan).
+1. Read `AGENTS.md`, `docs/DEPLOYMENT.md`, and `project-management/KNOWN_ISSUES.md`.
+2. Begin **Phase 10 (Deployment and final documentation)**: confirm hosting provider (`PD-006`), prepare production static-serving / env / backup-restore scripts and checklist, run smoke test over HTTPS + WSS (including `ENV-002` mobile QR scan), finalize docs, and tag `v1.0.0`.

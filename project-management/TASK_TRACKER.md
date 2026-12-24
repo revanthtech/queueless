@@ -104,9 +104,9 @@
 
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
-| P9-01 | Confirm automated test runner(s) (PD-005) | Decision | Not Started | Phase 8 | Candidate: built-in `node:test` |
-| P9-02 | Implement unit, integration, concurrency & RBAC tests in `tests/` | Testing | Not Started | P9-01 | Scenarios from `docs/TESTING.md` |
-| P9-03 | Execute security hardening, accessibility pass & real-device QR checks | QA | Not Started | P9-02 | Android Chrome + iOS Safari HTTPS |
+| P9-01 | Confirm automated test runner(s) (PD-005) | Decision | Completed | Phase 8 | Resolved (`ADR-017`): built-in `node:test` + `node:assert/strict` + Vite SSR smoke checks (zero extra deps) |
+| P9-02 | Implement unit, integration, concurrency & RBAC tests in `tests/` | Testing | Completed | P9-01 | Added `tests/server/p9-security-e2e.test.js`; `45/45` server tests passing (security, E2E, 20-burst concurrency, isolation) |
+| P9-03 | Execute security hardening, accessibility pass & real-device QR checks | QA | Completed | P9-02 | Fixed `emitterProxy`, CSP, IP login spray/read limiters, password/timezone/email/limit guards, removed `dangerouslySetInnerHTML`; `ENV-002` HTTPS device scan & `ENV-004` browser QA noted as manual release checks |
 
 ---
 

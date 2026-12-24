@@ -116,10 +116,16 @@ This document records approved technology choices and foundational architecture 
   - **Scanning (`client/`):** Install approved **`html5-qrcode`** for mobile-first in-browser QR scanning with clear permission handling and manual fallback code input.
 - **Security Consequences:** QR payloads encode only opaque high-entropy `qr_token` strings (or public URLs containing them). A successful client scan is never trusted as proof of registration or arrival without server-side validation (`qr_type`, active/revoked, expiry, establishment match, and token status).
 
+## ADR-017: Automated Testing Runner — Built-In `node:test` & `node:assert`
+- **Status:** Accepted (Phase 9 — resolves `PD-005` / `UA-009`)
+- **Context:** Phase 9 requires reliable unit, integration, concurrency, security, Socket.IO, and full E2E API test execution without introducing unapproved frameworks or extra npm dependencies.
+- **Decision:** Standardize backend, security, concurrency, and Socket.IO E2E tests on Node's built-in **`node:test`** and **`node:assert/strict`**, paired with ephemeral in-memory SQLite databases (`:memory:`) and real HTTP + `socket.io-client` servers. Use Vite SSR smoke scripts for route-render and role-isolation checks.
+- **Trade-offs / Consequences:** Zero extra test dependencies and fast deterministic runs (`45/45` passing in `11.0s`). Automated browser/pixel E2E remains unexecuted on this host while `DevToolsActivePort` is unavailable (`ENV-004`), and real mobile camera scanning over HTTPS remains a manual release check (`ENV-002`).
+
 ## Pending Decisions (Require Approval Before Relevant Phase)
 - **PD-001:** ~~Frontend bundler/scaffolding tool (e.g., Vite) for Phase 2.~~ **Resolved by ADR-012.**
 - **PD-002:** ~~SQLite Node.js driver (`better-sqlite3` vs `sqlite3` vs Node built-in `node:sqlite`) for Phase 3.~~ **Resolved by ADR-013.**
 - **PD-003:** ~~Authentication mechanism (`HttpOnly` session cookies vs JWT) and password hashing library (`bcrypt`/`argon2`/Node `crypto.scrypt`) for Phase 3.~~ **Resolved by ADR-014.**
 - **PD-004:** ~~QR code *generation* approach for Admin printable posters (e.g., lightweight open-source package vs client canvas/SVG) for Phase 4/8.~~ **Resolved by ADR-016.**
-- **PD-005:** Automated test runner(s) (`node:test` built-in vs additional JS testing libraries) for Phase 9.
+- **PD-005:** ~~Automated test runner(s) (`node:test` built-in vs additional JS testing libraries) for Phase 9.~~ **Resolved by ADR-017.**
 - **PD-006:** Hosting platform / cloud environment for Phase 10.

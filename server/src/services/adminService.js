@@ -35,6 +35,11 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
       }
       const address = body.address !== undefined ? (body.address ? String(body.address).trim().slice(0, 200) : null) : current.address;
       const timezone = body.timezone !== undefined ? cleanText(body.timezone, 'timezone', 60) : current.timezone;
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+      } catch {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Invalid IANA timezone identifier.');
+      }
       return adminRepo.updateEstablishment({
         id: establishmentId,
         name,
@@ -73,16 +78,23 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
     updateDepartment({ id, establishmentId, body }) {
       const existing = adminRepo.findDepartment(Number(id), establishmentId);
       if (!existing) throw new AppError(404, 'DEPARTMENT_NOT_FOUND', 'Department not found.');
-      const updated = adminRepo.updateDepartment({
-        id: existing.id,
-        establishmentId,
-        name: body.name !== undefined ? cleanText(body.name, 'Department name', 80) : existing.name,
-        description: body.description !== undefined ? (String(body.description || '').trim().slice(0, 200) || null) : existing.description,
-        sortOrder: body.sort_order !== undefined ? Number.parseInt(body.sort_order, 10) || 0 : existing.sort_order,
-        isActive: body.is_active !== undefined ? Boolean(body.is_active) : existing.is_active === 1,
-        now: nowFn().toISOString(),
-      });
-      return { ...updated, is_active: updated.is_active === 1 };
+      try {
+        const updated = adminRepo.updateDepartment({
+          id: existing.id,
+          establishmentId,
+          name: body.name !== undefined ? cleanText(body.name, 'Department name', 80) : existing.name,
+          description: body.description !== undefined ? (String(body.description || '').trim().slice(0, 200) || null) : existing.description,
+          sortOrder: body.sort_order !== undefined ? Number.parseInt(body.sort_order, 10) || 0 : existing.sort_order,
+          isActive: body.is_active !== undefined ? Boolean(body.is_active) : existing.is_active === 1,
+          now: nowFn().toISOString(),
+        });
+        return { ...updated, is_active: updated.is_active === 1 };
+      } catch (err) {
+        if (/UNIQUE/i.test(err?.message || '')) {
+          throw new AppError(409, 'DUPLICATE_DEPARTMENT', 'A department with this name already exists.');
+        }
+        throw err;
+      }
     },
 
     listServices(establishmentId) {
@@ -190,9 +202,12 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
     async createStaff({ establishmentId, body }) {
       const fullName = cleanText(body.full_name, 'Full name', 80);
       const email = cleanText(body.email, 'Email', 120).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Please provide a valid email address.');
+      }
       const password = typeof body.password === 'string' ? body.password : '';
-      if (password.length < 8) {
-        throw new AppError(400, 'VALIDATION_ERROR', 'Password must be at least 8 characters long.');
+      if (password.length < 8 || password.length > 128) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Password must be between 8 and 128 characters long.');
       }
       const role = body.role === 'ADMIN' ? 'ADMIN' : 'STAFF';
       const passwordHash = await hashPassword(password);
@@ -327,7 +342,9 @@ export function createAdminService({ adminRepo, serviceRepo, userRepo, sessionRe
     },
 
     getPriorityAudit({ establishmentId, limit }) {
-      return adminRepo.getPriorityAudit({ establishmentId, limit: Number.parseInt(limit, 10) || 50 });
+      const parsed = Number.parseInt(limit, 10);
+      const safeLimit = Number.isInteger(parsed) ? Math.max(1, Math.min(200, parsed)) : 50;
+      return adminRepo.getPriorityAudit({ establishmentId, limit: safeLimit });
     },
   };
 }

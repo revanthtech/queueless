@@ -18,7 +18,15 @@ export function createAuthRoutes({ config, authService }) {
     message: 'Too many login attempts. Please wait before trying again.',
   });
 
-  router.post('/login', loginLimiter, controller.login);
+  const loginIpLimiter = createRateLimiter({
+    windowMs: config.loginRateLimitWindowMs,
+    maxAttempts: Math.max(config.loginRateLimitMaxAttempts * 5, 25),
+    keyFn: (req) => `login_ip:${req.ip || 'unknown'}`,
+    code: 'RATE_LIMITED',
+    message: 'Too many login attempts from this network. Please wait before trying again.',
+  });
+
+  router.post('/login', loginIpLimiter, loginLimiter, controller.login);
   router.post('/logout', controller.logout);
   router.get('/me', requireAuth, controller.me);
 

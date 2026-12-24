@@ -28,8 +28,15 @@ export function createPublicTokenRoutes({ queueService }) {
     message: 'Too many preference updates. Please wait a moment.',
   });
 
+  const readLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    maxAttempts: 120,
+    keyFn: (req) => `tok_read:${req.ip || 'unknown'}`,
+    message: 'Too many token tracking requests. Please wait a moment.',
+  });
+
   router.post('/', registerLimiter, controller.registerToken);
-  router.get('/:trackingToken', controller.getCustomerToken);
+  router.get('/:trackingToken', readLimiter, controller.getCustomerToken);
   router.patch('/:trackingToken/preferences', prefLimiter, controller.updatePreferences);
   router.post('/:trackingToken/verify-arrival', verifyLimiter, controller.verifyArrival);
 

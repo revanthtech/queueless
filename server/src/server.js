@@ -45,6 +45,12 @@ const emitterProxy = {
   emitTokenMutation(payload) {
     if (activeEmitter) activeEmitter.emitTokenMutation(payload);
   },
+  emitPriorityAlert(payload) {
+    if (activeEmitter) activeEmitter.emitPriorityAlert(payload);
+  },
+  emitCounterUpdated(payload) {
+    if (activeEmitter) activeEmitter.emitCounterUpdated(payload);
+  },
 };
 
 const queueService = createQueueService({

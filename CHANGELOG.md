@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.0-alpha] — 2026-12-24
+
+### Security, Fixed & Verified — Phase 9: Testing and Security
+
+- **ADR-017 (`PD-005` / `UA-009`):** Standardized automated testing on Node's built-in `node:test` + `node:assert/strict` with ephemeral `:memory:` SQLite databases and real HTTP + `socket.io-client` servers (zero extra test dependencies).
+- **Fixed (`server/src/server.js`):** Completed `emitterProxy` to forward `emitPriorityAlert` and `emitCounterUpdated` alongside `emitTokenMutation` so live priority alerts and counter status broadcasts deliver properly in production topology.
+- **Security Hardening (`server/` & `client/`):**
+  - Added `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` header for Express JSON API responses.
+  - Added secondary IP-level login rate limiter (`authRoutes.js`) to mitigate cross-email credential spraying.
+  - Added read rate limiter (`120 req/min/IP`) on `GET /api/v1/public/tokens/:trackingToken`.
+  - Bounded password lengths (`<= 128` chars in `authService.js`, `8..128` in `adminService.js`) to prevent `scrypt` DoS, validated email format & IANA timezones (`Intl.DateTimeFormat`), handled duplicate department rename (`409`), and clamped `priority-audit` `limit` (`1..200`).
+  - Replaced the sole `dangerouslySetInnerHTML` SVG sink in `AdminQrPostersPage.jsx` with `<img src={qr.data_url} ... />` (0 dangerous DOM sinks across `client/src/`).
+- **Added (`tests/server/p9-security-e2e.test.js`):** 5 comprehensive Phase 9 tests covering headers/CSP/HSTS/CSRF/IP-spray/oversized payloads, SQLi/XSS/validation/zero-data analytics/secret-leak audit, full dual-QR → Socket.IO (incl. `counter:updated` & `priority:alert`) → concurrent `Call Next` → staff lifecycle → admin analytics E2E, 20-burst concurrent registrations + read limiter, and idempotency + cross-establishment isolation.
+
+### Verified
+
+- `npm.cmd --prefix server test` (`node:test`): **45/45 passed** (`11041.76ms`).
+- `npm.cmd --prefix client run build`: **Passed** (`15.25s`, `1741` modules).
+- `verify-phase8.mjs` (SSR): **18/18 routes rendered cleanly**, `extractQrToken`, content assertions, and role navigation isolation passed.
+- Static scans: `0` dangerous DOM sinks, `0` hardcoded secret patterns, `0` exact wait-time promises (disclaimers only).
+- Manual release checks still required: physical mobile HTTPS camera scanning (`ENV-002`) and visual/browser spot-check (`ENV-004`).
+
+---
+
 ## [0.8.0-alpha] — 2026-12-24
 
 ### Added — Phase 7 (`P7-03`) & Phase 8: Manual Arrival Override & Operational Staff/Admin Dashboards

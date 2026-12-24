@@ -5,7 +5,11 @@
 ---
 
 ## Active Bugs / Defects
-- None yet (no application code exists as of Phase 1).
+- **Fixed in Phase 9:**
+  - `server/src/server.js` `emitterProxy` omitted `emitPriorityAlert` and `emitCounterUpdated`, preventing live Socket.IO delivery of priority alerts and counter status changes in production topology. Fixed and covered by `tests/server/p9-security-e2e.test.js`.
+  - `client/src/pages/admin/AdminQrPostersPage.jsx` used `dangerouslySetInnerHTML` for QR SVG preview; replaced with `<img src={qr.data_url} ... />` (0 dangerous DOM sinks across `client/src/`).
+  - Hardened IP-level login spray rate limiting, public tracking read rate limiting, API `Content-Security-Policy` header, password length bounds (`<= 128`), IANA timezone validation, email format validation, duplicate department rename handling (`409`), and `priority-audit` `limit` clamping (`1..200`).
+- No known open critical/high defects. See `ENV-002` and `ENV-004` below for genuine manual/device verification limitations.
 
 ---
 
@@ -21,7 +25,7 @@
 | UA-006 | Multi-tenant scope vs single-establishment launch | Resolved in Phase 3 (`ADR-015`): Single-establishment scoping for Staff/Admin in v1 while retaining `establishment_id` throughout the database schema. | Phase 3 | Resolved |
 | UA-007 | Automated absence transition behavior | Currently documented as **staff-triggered** `mark-absent` after UI highlights overdue grace period (human-in-the-loop). Confirm whether automatic timeout marking is ever desired. | Phase 8 | Open |
 | UA-008 | Customer data retention & privacy policy | Confirm how long optional `customer_name`, `notifications`, and completed `queue_tokens` should be retained (or anonymized) for clinics/hospitals. | Phase 9 / 10 | Open |
-| UA-009 | Automated test runner selection (`PD-005`) | Node's built-in `node:test` needs zero dependencies; React component/E2E test tooling requires approval. | Phase 9 | Open |
+| UA-009 | Automated test runner selection (`PD-005`) | Resolved in Phase 9 (`ADR-017`): Built-in `node:test` + `node:assert/strict` for unit/integration/security/E2E API + Socket.IO tests (`45/45` passing) plus Vite SSR route/isolation verification. | Phase 9 | Resolved |
 | UA-010 | Hosting provider & backup storage (`PD-006`) | Hosting must provide persistent local disk for SQLite + HTTPS + WSS. No provider selected yet. | Phase 10 | Open |
 | UA-011 | Repository License & Contribution Policy | Open-source vs proprietary license not specified yet. | Before public GitHub repo | Open |
 | UA-012 | Offline customer access / QR fallback for low-signal zones | Current plan assumes mobile internet for live tracking; staff walk-in assist covers no-smartphone/dead-battery users. | Phase 4 / 7 | Open |

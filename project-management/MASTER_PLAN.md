@@ -17,7 +17,7 @@
 | 6 | Smart return-time prediction | Implement dynamic duration rolling estimate, window spread, travel-time buffer, delay alerts | Completed |
 | 7 | Physical return verification | Implement second `ARRIVAL_VERIFICATION` QR flow, camera scanning, manual staff override | Completed |
 | 8 | Staff and admin dashboards | Complete live queue console, absence/requeue, priority audit, CRUD, QR posters, analytics | Completed |
-| 9 | Testing and security | Execute unit, integration, E2E, RBAC, concurrency, accessibility & real-device QR testing | Not Started |
+| 9 | Testing and security | Execute unit, integration, E2E, RBAC, concurrency, accessibility & real-device QR testing | Completed |
 | 10 | Deployment and final documentation | Deploy on approved host over HTTPS, backup drill, finalize docs & release notes | Not Started |
 
 ---

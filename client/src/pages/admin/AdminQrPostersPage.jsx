@@ -197,12 +197,14 @@ export function AdminQrPostersPage() {
                     </div>
 
                     <div className="mt-4 flex flex-col items-center text-center">
-                      {qr.svg && (
-                        <div
-                          className="rounded-xl border border-line bg-white p-3 w-56 h-56 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
-                          aria-label={`${qr.qr_type} QR code for ${qr.label}`}
-                          dangerouslySetInnerHTML={{ __html: qr.svg }}
-                        />
+                      {(qr.data_url || qr.svg) && (
+                        <div className="rounded-xl border border-line bg-white p-3 w-56 h-56 flex items-center justify-center">
+                          <img
+                            src={qr.data_url || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr.svg)}`}
+                            alt={`${isReg ? 'Step 1 Registration' : 'Step 2 Arrival Verification'} QR code for ${qr.label}`}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
                       )}
                       <p className="mt-3 text-xs text-ink-600 max-w-xs">
                         {isReg

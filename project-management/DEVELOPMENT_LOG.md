@@ -4,6 +4,23 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 9: Testing and Security (`P9-01`–`P9-03`)
+
+- **Summary:** Audited backend auth/session/RBAC/isolation/rate-limit/CSRF/XSS/SQLi/QR security and frontend DOM sinks/copy; fixed a high-severity Socket.IO `emitterProxy` forwarding bug in `server.js`; hardened headers, rate limiters, input validation, and QR poster rendering; added `tests/server/p9-security-e2e.test.js` covering end-to-end, security, concurrency, and isolation scenarios; recorded `ADR-017` (`PD-005`).
+- **Files Created / Updated:**
+  - Server fixes: `server/src/server.js`, `server/src/middleware/securityHeaders.js`, `server/src/routes/{authRoutes,tokenRoutes}.js`, `server/src/services/{authService,adminService}.js`
+  - Client fix: `client/src/pages/admin/AdminQrPostersPage.jsx` (replaced `dangerouslySetInnerHTML` with `<img src={qr.data_url} />`)
+  - Tests: `tests/server/p9-security-e2e.test.js`
+  - Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{TECHNICAL_DECISIONS,TESTING}.md`, `project-management/{KNOWN_ISSUES,MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test` (`node:test`): **45/45 passed** (`11041.76ms`).
+  - `npm.cmd --prefix client run build`: **Passed** (`15.25s`, `1741` modules).
+  - `verify-phase8.mjs` (SSR): **18/18 routes rendered cleanly**, `extractQrToken`, content assertions, and role navigation isolation passed.
+  - Static scans: `0` dangerous DOM sinks, `0` hardcoded secrets, `0` exact wait-time promises.
+- **Not Verified Automatically:** Physical mobile camera scanning over HTTPS (`ENV-002`) and automated Chrome DevTools QA (`ENV-004`).
+
+---
+
 ## 2026-12-24 — Phase 7 (`P7-03`) & Phase 8: Manual Arrival Override & Operational Staff/Admin Dashboards
 
 - **Summary:** Completed remaining Phase 7 task (`P7-03`, audited manual staff arrival-verification override) and implemented Phase 8 operational Staff and Admin dashboards connected to live backend APIs, including real-time Staff Socket.IO subscriptions, printable dual-QR posters, queue lifecycle & missed-turn handling, priority audit modal, Admin CRUD, settings, staff account management, and operational analytics.

@@ -32,6 +32,9 @@ export function createAuthService({ config, userRepo, sessionRepo, nowFn = () =>
       if (!normalizedEmail || !rawPassword) {
         throw new AppError(400, 'VALIDATION_ERROR', 'Email and password are required.');
       }
+      if (normalizedEmail.length > 160 || rawPassword.length > 128) {
+        throw new AppError(401, 'INVALID_CREDENTIALS', INVALID_CREDENTIALS_MESSAGE);
+      }
 
       const user = userRepo.findByEmailWithHash(normalizedEmail);
       if (!user) {
