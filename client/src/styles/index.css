@@ -72,6 +72,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Print styling for crisp Step 1 vs Step 2 QR posters */
+@media print {
+  header,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .print-poster {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+}
+
 /* Subtle architectural grid accent used sparingly on public hero */
 .bg-subtle-grid {
   background-image:

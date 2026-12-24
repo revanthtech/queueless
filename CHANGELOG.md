@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.0-alpha] — 2026-12-24
+
+### Added — Phase 7 (`P7-03`) & Phase 8: Manual Arrival Override & Operational Staff/Admin Dashboards
+
+- **P7-03 (Manual Arrival Override):** Added `POST /api/v1/staff/tokens/:publicId/verify-arrival` enforcing `STAFF`/`ADMIN` RBAC, single-establishment scoping, mandatory non-empty reason, immutable `token_status_history` audit trail, and duplicate/invalid transition rejection (`409`).
+- **Staff Queue Operations (Backend):** Added `server/src/repositories/staffRepository.js`, `server/src/services/staffQueueService.js`, and `server/src/controllers/staffController.js` covering overview, live queue (`is_overdue`), counter status updates (`counter:updated` Socket.IO emit + prediction recalc), atomic `Call Next` (preferring `ARRIVED_VERIFIED`), call specific, start/complete service (records IQR-filtered duration sample), absent (incl. `REQUEUED`), re-queue (respects `max_missed_turns`), missed, cancel, and `STAFF_ASSISTED` walk-in token issuance.
+- **Admin CRUD, Settings & Analytics (Backend):** Added `adminRepository.js`, `adminService.js`, `adminController.js`, and `adminRoutes.js` covering Establishment read/update, Departments/Services/Counters CRUD (soft deactivation), Staff management (prevents admin self-lockout; revokes active sessions on deactivation), Queue Settings `GET`/`PUT`, and Analytics (`/summary` with safe `null` zero-states, `/peak-hours`, `/priority-audit`).
+- **Frontend Auth, Realtime & Operational Consoles:** Added `AuthProvider`/`useAuth.jsx`, `useStaffRealtime.js`, `LoginPage.jsx` (`/login`), `AdminQrPostersPage.jsx` (`/admin/qr-codes` with `@media print` poster styles), and `AdminSettingsPage.jsx` (`/admin/settings`); connected `StaffDashboardPage`, `QueueManagementPage`, `AdminDashboardPage`, and `EstablishmentManagementPage` to live backend APIs with clear signed-out preview fallbacks; updated `navigationConfig.js`, `apiClient.js`, and `AppRoutes.jsx`.
+- **Tests:** Added `tests/server/p7-p8-staff.test.js` and `tests/server/p8-admin.test.js`. Fixed `adminRepository.updateStaff` to return the updated user row by `id` + `establishmentId`.
+
+### Verified
+
+- `npm.cmd --prefix server test` (`node:test`): **40/40 passed** (`4844.29ms`).
+- `npm.cmd --prefix client run build`: **Passed** (`9.17s`, `1741` modules).
+- `verify-phase8.mjs` (SSR): **18/18 routes rendered cleanly**, `extractQrToken`, content assertions, and role navigation isolation checks passed.
+- Real mobile camera HTTPS check (`ENV-002`) and automated Chrome DevTools QA (`ENV-004`) remain manual.
+
+---
+
 ## [0.6.0-alpha] — 2026-12-24
 
 ### Added — Phase 6: Smart Return-Time Prediction (Complete)

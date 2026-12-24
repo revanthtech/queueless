@@ -81,9 +81,9 @@
 
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
-| P7-01 | Implement `ARRIVAL_VERIFICATION` QR endpoint with strict checks | Backend | Not Started | P5-01 | Same establishment + valid status |
-| P7-02 | Implement Customer second-QR scanner flow from tracking page | Frontend | Not Started | P7-01 | Idempotent rescan UX |
-| P7-03 | Implement audited manual staff arrival-verification override | Full-stack | Not Started | P7-01 | Requires reason + history log |
+| P7-01 | Implement `ARRIVAL_VERIFICATION` QR endpoint with strict checks | Backend | Completed | P5-01 | Completed in Phase 4 (`queueService.verifyArrival`); same establishment + valid status + idempotent rescan |
+| P7-02 | Implement Customer second-QR scanner flow from tracking page | Frontend | Completed | P7-01 | Completed in Phase 4 (`LiveTokenPage` + `VerifyArrivalPage`); real mobile HTTPS check tracked under `ENV-002` |
+| P7-03 | Implement audited manual staff arrival-verification override | Full-stack | Completed | P7-01 | `POST /api/v1/staff/tokens/:publicId/verify-arrival` + Staff console modal; requires reason + immutable history log |
 
 ---
 
@@ -91,12 +91,12 @@
 
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
-| P8-01 | Build Staff live queue console, counter status controls & walk-in assist | Full-stack | Not Started | P7-03 | Atomic Call Next |
-| P8-02 | Implement absence grace highlight, missed-turn policies & re-queue actions | Full-stack | Not Started | P8-01 | Configurable per service |
-| P8-03 | Implement emergency/priority elevation with mandatory reason & audit log | Full-stack | Not Started | P8-01 | Triggers window recalculation |
-| P8-04 | Build Admin CRUD (establishments, departments, services, counters, staff, settings) | Full-stack | Not Started | P3-04 | Soft deactivation |
-| P8-05 | Build Admin QR code lifecycle management & print-ready poster view | Full-stack | Not Started | P4-01, P8-04 | Distinct Step 1 vs Step 2 posters |
-| P8-06 | Build Admin analytics dashboard & priority audit viewer | Full-stack | Not Started | P6-02, P8-03, P8-04 | Includes return-window accuracy |
+| P8-01 | Build Staff live queue console, counter status controls & walk-in assist | Full-stack | Completed | P7-03 | Live `StaffDashboardPage` + `QueueManagementPage`, `useStaffRealtime`, atomic Call Next, walk-in assist |
+| P8-02 | Implement absence grace highlight, missed-turn policies & re-queue actions | Full-stack | Completed | P8-01 | `is_overdue` flag, absent (incl. `REQUEUED`), requeue offset, `max_missed_turns`, missed, cancel |
+| P8-03 | Implement emergency/priority elevation with mandatory reason & audit log | Full-stack | Completed | P8-01 | Integrated modal wired to Phase 6 `PATCH /staff/tokens/:publicId/priority` + `priority_audit_logs` |
+| P8-04 | Build Admin CRUD (establishments, departments, services, counters, staff, settings) | Full-stack | Completed | P3-04 | `adminRepository`/`Service`/`Controller`/`Routes`, `EstablishmentManagementPage`, `AdminSettingsPage` (soft deactivation + session revocation) |
+| P8-05 | Build Admin QR code lifecycle management & print-ready poster view | Full-stack | Completed | P4-01, P8-04 | `AdminQrPostersPage` (`/admin/qr-codes`) with create/rotate/revoke & `@media print` dual-QR posters |
+| P8-06 | Build Admin analytics dashboard & priority audit viewer | Full-stack | Completed | P6-02, P8-03, P8-04 | `AdminDashboardPage` wired to `/analytics/summary`, `/peak-hours`, `/priority-audit` (`null` zero-states) |
 
 ---
 

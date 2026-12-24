@@ -360,6 +360,17 @@ export function createSocketServer({
       const adRoom = adminEstablishmentRoom(establishmentId);
       io.to(adRoom).emit('priority:alert', { ...payload, ...makeEventMeta(`${adRoom}:prio`) });
     },
+
+    emitCounterUpdated({ establishmentId, serviceId, counter }) {
+      const payload = {
+        counter,
+        service_id: serviceId,
+      };
+      const stRoom = staffServiceRoom(serviceId);
+      io.to(stRoom).emit('counter:updated', { ...payload, ...makeEventMeta(`${stRoom}:cnt`) });
+      const adRoom = adminEstablishmentRoom(establishmentId);
+      io.to(adRoom).emit('counter:updated', { ...payload, ...makeEventMeta(`${adRoom}:cnt`) });
+    },
   };
 
   return {

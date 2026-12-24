@@ -10,11 +10,11 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 6 — Smart return-time prediction (**Completed**)
-- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` + live travel-time buffer editor (`PATCH /preferences`) on `LiveTokenPage`
-- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables) + `qrcode` + `socket.io` + deterministic `predictionService` (IQR outlier filtering, median blend, conservative windows, hysteresis, deduplicated `DELAY_ALERT`, staff delay & audited priority elevation)
-- **Tests (`tests/`):** `36/36` automated `node:test` server & Socket.IO tests passing + `15/15` SSR routes verified
-- **Next Phase:** Phase 7 — Physical return verification (staff manual override + full dual-QR hardening & device testing)
+- **Phase:** Phase 7 (`P7-03`) & Phase 8 — Staff and admin dashboards (**Completed**)
+- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` + live Staff/Admin dashboards (`/login`, `/staff`, `/staff/queue`, `/admin`, `/admin/establishments`, `/admin/qr-codes`, `/admin/settings`) with signed-out preview fallbacks
+- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables) + `qrcode` + `socket.io` + deterministic `predictionService` + audited manual arrival override + full Staff queue ops & Admin CRUD/QR/settings/analytics APIs
+- **Tests (`tests/`):** `40/40` automated `node:test` server & Socket.IO tests passing + `18/18` SSR routes verified + role navigation isolation checks passed
+- **Next Phase:** Phase 9 — Testing and security (full regression, security hardening, accessibility pass, and real-device HTTPS camera checks)
 
 ---
 
@@ -118,9 +118,9 @@ QueueLess/
 4. **Phase 4:** Customer registration and QR tokens *(Completed)*
 5. **Phase 5:** Live queue tracking *(Completed)*
 6. **Phase 6:** Smart return-time prediction *(Completed)*
-7. **Phase 7:** Physical return verification *(Not Started — next)*
-8. **Phase 8:** Staff and admin dashboards *(Not Started)*
-9. **Phase 9:** Testing and security *(Not Started)*
+7. **Phase 7:** Physical return verification *(Completed — real mobile HTTPS camera check tracked under `ENV-002`)*
+8. **Phase 8:** Staff and admin dashboards *(Completed)*
+9. **Phase 9:** Testing and security *(Not Started — next)*
 10. **Phase 10:** Deployment and final documentation *(Not Started)*
 
 ---

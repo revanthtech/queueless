@@ -4,6 +4,8 @@ import {
   Ticket,
   ListChecks,
   Building2,
+  QrCode,
+  Settings,
   Home,
   BookOpen,
 } from 'lucide-react';
@@ -68,7 +70,7 @@ export const PORTAL_NAV_CONFIG = {
         ],
       },
     ],
-    footerNote: 'Staff view — read-only preview. Live call/priority controls arrive in Phase 8.',
+    footerNote: 'Staff console — sign in at /login for live queue operations.',
   },
   admin: {
     label: 'Admin Console',
@@ -80,6 +82,8 @@ export const PORTAL_NAV_CONFIG = {
         items: [
           { to: '/admin', label: 'Admin Overview', icon: LayoutDashboard, end: true },
           { to: '/admin/establishments', label: 'Establishments', icon: Building2 },
+          { to: '/admin/qr-codes', label: 'QR Posters', icon: QrCode },
+          { to: '/admin/settings', label: 'Settings & Staff', icon: Settings },
         ],
       },
       {
@@ -90,6 +94,6 @@ export const PORTAL_NAV_CONFIG = {
         ],
       },
     ],
-    footerNote: 'Admin view — read-only preview. CRUD & analytics connect in Phase 8.',
+    footerNote: 'Admin console — sign in at /login for live setup & analytics.',
   },
 };

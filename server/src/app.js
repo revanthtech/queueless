@@ -33,6 +33,8 @@ export function createApp(config, options = {}) {
       authService: options.authService,
       qrService: options.qrService,
       queueService: options.queueService,
+      staffQueueService: options.staffQueueService,
+      adminService: options.adminService,
     }),
   );
 

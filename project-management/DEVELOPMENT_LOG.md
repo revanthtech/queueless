@@ -4,6 +4,22 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 7 (`P7-03`) & Phase 8: Manual Arrival Override & Operational Staff/Admin Dashboards
+
+- **Summary:** Completed remaining Phase 7 task (`P7-03`, audited manual staff arrival-verification override) and implemented Phase 8 operational Staff and Admin dashboards connected to live backend APIs, including real-time Staff Socket.IO subscriptions, printable dual-QR posters, queue lifecycle & missed-turn handling, priority audit modal, Admin CRUD, settings, staff account management, and operational analytics.
+- **Files Created / Updated:**
+  - Backend: `server/src/repositories/{staffRepository,adminRepository}.js`, `server/src/services/{staffQueueService,adminService}.js`, `server/src/controllers/{staffController,adminController}.js`, `server/src/routes/{tokenRoutes,adminRoutes,index}.js`, `server/src/realtime/socketServer.js` (`emitCounterUpdated`), `server/src/app.js`, `server/src/server.js`
+  - Frontend: `client/src/hooks/{useAuth.jsx,useStaffRealtime.js}`, `client/src/pages/public/LoginPage.jsx`, `client/src/pages/admin/{AdminQrPostersPage,AdminSettingsPage,AdminDashboardPage,EstablishmentManagementPage}.jsx`, `client/src/pages/staff/{StaffDashboardPage,QueueManagementPage}.jsx`, `client/src/services/apiClient.js`, `client/src/routes/AppRoutes.jsx`, `client/src/utils/navigationConfig.js`, `client/src/styles/index.css`, `client/src/App.jsx`
+  - Tests: `tests/server/p7-p8-staff.test.js`, `tests/server/p8-admin.test.js`
+- **Bug Fix During Verification:** Fixed `adminRepository.updateStaff` to return the updated user via `findStaffByIdStmt` (`id`, `establishmentId`) instead of picking the first user with an email.
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **40/40 passed** (`4844.29ms`).
+  - `npm.cmd --prefix client run build`: **Passed** (`9.17s`, `1741` modules).
+  - `verify-phase8.mjs` (SSR): **18/18 routes rendered cleanly**, `extractQrToken`, content assertions, and role navigation isolation checks passed.
+- **Not Verified Automatically:** Physical mobile camera scanning over HTTPS (`ENV-002`) and automated Chrome DevTools QA (`ENV-004`).
+
+---
+
 ## 2026-12-24 — Phase 6: Smart Return-Time Prediction
 
 - **Summary:** Implemented the deterministic zero-ML return-window prediction engine, outlier filtering, hysteresis stability, deduplicated `DELAY_ALERT` notifications over Socket.IO, live customer travel-time buffer preference updates, and staff delay + audited priority elevation endpoints.

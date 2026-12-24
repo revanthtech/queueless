@@ -5,51 +5,51 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 6: Smart return-time prediction** — **Completed** (`P6-01`–`P6-04` done, verified, committed & pushed)
-- **Next Phase:** Phase 7: Physical return verification (audited manual staff override + full end-to-end hardening) (**Not Started**)
+- **Phase 7 (`P7-03`) & Phase 8: Manual arrival override & operational Staff/Admin dashboards** — **Completed** (`P7-01`–`P7-03` and `P8-01`–`P8-06` implemented and verified; real mobile HTTPS camera check tracked under `ENV-002`)
+- **Next Phase:** Phase 9: Testing and security (**Not Started**)
 
 ---
 
 ## 2. Last Completed Task
-- **P6-01 through P6-04:** Implemented deterministic zero-ML `predictionService.js` + `predictionRepository.js` (IQR & small-sample outlier filtering, median blend, active in-service remaining floor, conservative 35/65 spread, zero-counter safe handling, `< 5 min` hysteresis, deduplicated `DELAY_ALERT`), `PATCH /api/v1/public/tokens/:trackingToken/preferences`, `POST /api/v1/staff/services/:serviceId/delay`, `PATCH /api/v1/staff/tokens/:publicId/priority` (mandatory `reason_category` + immutable `priority_audit_logs` + `priority:alert`), and live Travel-Time Buffer editor on `LiveTokenPage.jsx`. Verified `36/36` server tests, clean client build (`11.41s`), and `15/15` SSR routes.
+- **P7-03 & P8-01 through P8-06:** Added audited manual staff arrival override (`POST /api/v1/staff/tokens/:publicId/verify-arrival`), full Staff queue lifecycle backend (`staffRepository`, `staffQueueService`, `staffController`, `emitCounterUpdated`), Admin CRUD/settings/staff/analytics backend (`adminRepository`, `adminService`, `adminController`, `adminRoutes`), and live React dashboards (`/login`, `/staff`, `/staff/queue`, `/admin`, `/admin/establishments`, `/admin/qr-codes`, `/admin/settings`) with signed-out preview fallbacks. Fixed `adminRepository.updateStaff` return query.
 
 ---
 
 ## 3. Current Task
-- None active (Phase 6 complete and paused cleanly before Phase 7).
+- None active (Phase 7 `P7-03` and Phase 8 completed and ready for Phase 9).
 
 ---
 
 ## 4. Pending Tasks
-- **Phase 7 (`P7-01`–`P7-03`):** Note `P7-01` (`POST /verify-arrival`) and `P7-02` (customer scanner UI) are already implemented in Phase 4! Remaining core Phase 7 item: **`P7-03`** (audited manual staff arrival-verification override `POST /api/v1/staff/tokens/:publicId/verify-arrival` + full dual-QR edge-case verification).
-- **Phase 8–10:** See [TASK_TRACKER.md](TASK_TRACKER.md).
+- **Phase 9 (`P9-01`–`P9-03`):** Confirm automated test runner decision (`PD-005`, candidate: built-in `node:test`), expand concurrency/security/RBAC/E2E test coverage in `tests/`, execute security hardening, WCAG 2.1 AA accessibility pass, and real-device HTTPS camera checks (`ENV-002`).
+- **Phase 10:** Deployment and final documentation. See [TASK_TRACKER.md](TASK_TRACKER.md).
 
 ---
 
 ## 5. Known Issues & Remaining Demo Placeholders
-- **`ENV-002`:** Real mobile browser camera scanning (`html5-qrcode`) requires HTTPS and should be tested on Android Chrome & iOS Safari during Phase 7/9.
-- **`ENV-004`:** Automated Chrome browser QA unavailable (`DevToolsActivePort` missing). Live visual/click spot-check at `390px`/`768px`/`1280px` is recommended.
+- **`ENV-002`:** Real mobile browser camera scanning (`html5-qrcode`) requires HTTPS and must be tested on Android Chrome & iOS Safari during Phase 9/10.
+- **`ENV-004`:** Automated Chrome browser QA unavailable (`DevToolsActivePort` missing). Live visual/interaction spot-check at `390px`/`768px`/`1280px` is recommended.
 - **`ENV-005`:** PowerShell execution policy blocks `npm.ps1` — use `npm.cmd`.
-- **Intentional demo previews preserved on `/customer`, `/staff`, `/admin`:** Live Staff/Admin consoles connect in Phase 8.
+- **Signed-out preview fallbacks:** `/staff`, `/staff/queue`, `/admin`, `/admin/establishments` show clearly labeled preview data when unauthenticated and switch to live backend APIs after signing in at `/login`.
 - Unresolved decisions (`UA-005`, `UA-007`–`UA-012`) remain tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ---
 
-## 6. Files Changed (Phase 6)
-- Backend: `server/src/repositories/predictionRepository.js`, `server/src/services/predictionService.js`, `server/src/services/queueService.js`, `server/src/controllers/tokenController.js`, `server/src/routes/{tokenRoutes,index}.js`, `server/src/realtime/socketServer.js`, `server/src/server.js`
-- Frontend: `client/src/services/apiClient.js`, `client/src/pages/customer/LiveTokenPage.jsx`
-- Tests: `tests/server/p6-prediction.test.js`
+## 6. Files Changed (Phase 7 `P7-03` & Phase 8)
+- Backend: `server/src/repositories/{staffRepository,adminRepository}.js`, `server/src/services/{staffQueueService,adminService}.js`, `server/src/controllers/{staffController,adminController}.js`, `server/src/routes/{tokenRoutes,adminRoutes,index}.js`, `server/src/realtime/socketServer.js`, `server/src/app.js`, `server/src/server.js`
+- Frontend: `client/src/hooks/{useAuth.jsx,useStaffRealtime.js}`, `client/src/pages/public/LoginPage.jsx`, `client/src/pages/admin/{AdminQrPostersPage,AdminSettingsPage,AdminDashboardPage,EstablishmentManagementPage}.jsx`, `client/src/pages/staff/{StaffDashboardPage,QueueManagementPage}.jsx`, `client/src/services/apiClient.js`, `client/src/routes/AppRoutes.jsx`, `client/src/utils/navigationConfig.js`, `client/src/styles/index.css`, `client/src/App.jsx`
+- Tests: `tests/server/p7-p8-staff.test.js`, `tests/server/p8-admin.test.js`
 - Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/TESTING.md`, `project-management/{MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
 
 ---
 
 ## 7. Tests Performed
-- `npm.cmd --prefix server test` (`node:test`) — **36/36 passed** (`4714.67ms`) including outlier filtering, normal/long/zero-counter conservative windows, `< 5 min` hysteresis, duplicate `DELAY_ALERT` prevention, `PATCH /preferences` buffer clamping without reordering, staff delay Socket.IO delivery & RBAC/scoping, and audited `EMERGENCY` priority elevation + `priority:alert`.
-- `npm.cmd --prefix client run build` — **Passed** (`11.41s`, `1736` modules).
-- `verify-phase4.mjs` (SSR) — **15/15 routes rendered cleanly** + `extractQrToken` + role-isolation assertions passed.
+- `npm.cmd --prefix server test` (`node:test`) — **40/40 passed** (`4844.29ms`) covering Phase 3–8 backend, SQLite, auth, dual-QR, Socket.IO, prediction engine, `P7-03` manual arrival override, full Staff queue lifecycle, absence/requeue/max missed turns, walk-in assist, counter pause recalc, Admin CRUD, settings validation, RBAC, and session revocation on staff deactivation.
+- `npm.cmd --prefix client run build` — **Passed** (`9.17s`, `1741` modules).
+- `verify-phase8.mjs` (SSR) — **18/18 routes rendered cleanly** + `extractQrToken` + content assertions + strict role navigation isolation checks across Customer, Staff, and Admin portals.
 
 ---
 
 ## 8. Exact Next Action
-1. Read `AGENTS.md`, `docs/FEATURE_SPECIFICATIONS.md` (`F-07`), and `docs/API_DOCUMENTATION.md` (§2.5).
-2. Complete **Phase 7 (`P7-03`)** — audited manual staff arrival-verification override, and proceed cleanly into **Phase 8** (live Staff & Admin dashboards).
+1. Read `AGENTS.md`, `docs/TESTING.md`, and `project-management/KNOWN_ISSUES.md`.
+2. Start **Phase 9 (Testing and security)**: confirm `PD-005`, add concurrency/security/XSS/SQLi/edge-case tests in `tests/`, perform accessibility & responsive manual audit (including signed-in Staff/Admin walkthrough and `ENV-002` mobile HTTPS camera scan).

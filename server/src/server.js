@@ -9,9 +9,13 @@ import { createQrRepository } from './repositories/qrRepository.js';
 import { createServiceRepository } from './repositories/serviceRepository.js';
 import { createTokenRepository } from './repositories/tokenRepository.js';
 import { createPredictionRepository } from './repositories/predictionRepository.js';
+import { createStaffRepository } from './repositories/staffRepository.js';
+import { createAdminRepository } from './repositories/adminRepository.js';
 import { createAuthService } from './services/authService.js';
 import { createQrService } from './services/qrService.js';
 import { createQueueService } from './services/queueService.js';
+import { createStaffQueueService } from './services/staffQueueService.js';
+import { createAdminService } from './services/adminService.js';
 import { createSocketServer } from './realtime/socketServer.js';
 import { createApp } from './app.js';
 
@@ -29,6 +33,8 @@ const qrRepo = createQrRepository(db);
 const serviceRepo = createServiceRepository(db);
 const tokenRepo = createTokenRepository(db);
 const predictionRepo = createPredictionRepository(db);
+const staffRepo = createStaffRepository(db);
+const adminRepo = createAdminRepository(db);
 
 const authService = createAuthService({ config, userRepo, sessionRepo });
 const qrService = createQrService({ config, db, qrRepo, serviceRepo });
@@ -50,11 +56,30 @@ const queueService = createQueueService({
   realtimeEmitter: emitterProxy,
 });
 
+const staffQueueService = createStaffQueueService({
+  db,
+  staffRepo,
+  serviceRepo,
+  tokenRepo,
+  predictionRepo,
+  queueService,
+  realtimeEmitter: emitterProxy,
+});
+
+const adminService = createAdminService({
+  adminRepo,
+  serviceRepo,
+  userRepo,
+  sessionRepo,
+});
+
 const app = createApp(config, {
   checkDb: () => healthRepo.ping(),
   authService,
   qrService,
   queueService,
+  staffQueueService,
+  adminService,
 });
 const server = http.createServer(app);
 
