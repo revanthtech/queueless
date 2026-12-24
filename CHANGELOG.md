@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added — Phase 3 Milestone P3-02: Express Server Foundation
+
+- Scaffolded `server/` (`express@^4.21.2`, 0 vulnerabilities) with `.env.example`, startup config validation (`env.js`), security headers, strict CORS allowlist, CSRF origin check, structured request logging, centralized safe JSON error envelope, graceful shutdown, and `GET /api/v1/health`.
+- Added automated `node:test` suite in `tests/server/p3-02-health.test.js` (7/7 passing).
+
 ### Added — Phase 3 Milestone P3-01: Architecture Decisions
 
 - Recorded approved backend decisions in `docs/TECHNICAL_DECISIONS.md`: `ADR-013` (`node:sqlite` `DatabaseSync`), `ADR-014` (`HttpOnly` SQLite cookie sessions + `node:crypto` `scrypt`), and `ADR-015` (single-establishment Staff/Admin scoping in v1).

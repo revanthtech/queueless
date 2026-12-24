@@ -4,6 +4,21 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 3 Milestone P3-02: Express Server Foundation & Health
+
+- **Summary:** Scaffolded `server/` with Express (`^4.21.2`, 0 vulnerabilities), zero-dependency `.env` loader & validation (`env.js`), security headers (`Permissions-Policy` preserves `camera=(self)`), strict CORS allowlist, CSRF `Origin`/`Referer` validation, structured request logger (excluding headers/cookies/bodies), centralized JSON error envelope, graceful shutdown, and `GET /api/v1/health`.
+- **Files Created:**
+  - `server/package.json`, `server/package-lock.json`, `server/.env.example`
+  - `server/src/server.js`, `server/src/app.js`, `server/src/config/env.js`, `server/src/utils/AppError.js`
+  - `server/src/middleware/`: `securityHeaders.js`, `cors.js`, `csrfOriginCheck.js`, `requestLogger.js`, `errorHandler.js`
+  - `server/src/controllers/healthController.js`, `server/src/routes/healthRoutes.js`, `server/src/routes/index.js`
+  - `tests/server/p3-02-health.test.js`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test` (`node:test`): **7/7 passed** (`966.69ms`) — health `200`/`503`, security headers, `404` envelope, strict CORS allow/deny, CSRF origin mismatch & missing origin with cookie in production, malformed JSON `400`, safe `500` error masking, production `CLIENT_ORIGIN` fail-fast validation.
+  - `npm.cmd --prefix client run build`: **Passed** (`5.54s`) — frontend remains intact.
+
+---
+
 ## 2026-12-24 — Phase 3 Milestone P3-01: Backend Architecture Decisions
 
 - **Summary:** Recorded approved Phase 3 architectural decisions before writing any `server/` code.
