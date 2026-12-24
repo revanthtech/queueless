@@ -2,24 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Users, ShieldCheck, AlertTriangle, Radio, Lock, LogOut } from 'lucide-react';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
-import { DemoNoticeBanner } from '../../components/common/DemoNoticeBanner';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { StatCard } from '../../components/ui/StatCard';
-import { StatusBadge, PriorityBadge } from '../../components/ui/StatusBadge';
+import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { DEMO_COUNTERS, DEMO_STAFF_QUEUE } from '../../services/demoData';
 import { apiClient } from '../../services/apiClient';
 import { useAuth } from '../../hooks/useAuth';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
-const PRIORITY_RANK = { EMERGENCY: 0, PRIORITY: 1, NORMAL: 2 };
-
 export function StaffDashboardPage() {
   useDocumentTitle('Staff Overview');
-  const { user, logout } = useAuth();
+  const { user, loading: authLoading, logout } = useAuth();
   const isStaff = user && (user.role === 'STAFF' || user.role === 'ADMIN');
 
   const [liveData, setLiveData] = useState(null);
@@ -158,91 +154,28 @@ export function StaffDashboardPage() {
     );
   }
 
-  // Preserved Phase 2 demo preview when signed out
-  const verifiedArrivals = DEMO_STAFF_QUEUE.filter((t) => t.status === 'ARRIVED_VERIFIED').sort(
-    (a, b) => (PRIORITY_RANK[a.priorityLevel] ?? 9) - (PRIORITY_RANK[b.priorityLevel] ?? 9),
-  );
-  const activeNow = DEMO_STAFF_QUEUE.filter((t) => t.status === 'IN_SERVICE' || t.status === 'CALLED');
-
   return (
     <DashboardLayout role="staff">
-      <DemoNoticeBanner compact className="mb-5" />
       <PageHeader
         eyebrow="Staff Operations"
         title="Counter & queue overview"
-        description="Preview layout shown. Sign in for live queue operations and real-time counter controls."
-        actions={
-          <div className="flex flex-wrap gap-2">
+        description="Sign in with a Staff or Admin account to open counters, verify arrivals, and manage live queues."
+      />
+      {authLoading ? (
+        <LoadingState label="Checking session…" />
+      ) : (
+        <EmptyState
+          icon={Lock}
+          title="Staff sign-in required"
+          description="Live queue data and counter controls are restricted to authorized Staff and Admin accounts."
+          action={
             <Button as={Link} to="/login">
               <Lock className="h-4 w-4" aria-hidden="true" />
-              Sign in for live mode
+              Sign in to Staff portal
             </Button>
-            <Button as={Link} to="/staff/queue" variant="secondary">
-              Preview queue
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        }
-      />
-
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 mb-6">
-        <StatCard label="Active Counters" value="2" note="Of 3 sample desks" icon={Radio} />
-        <StatCard label="Tokens in Queue" value={String(DEMO_STAFF_QUEUE.length)} note="General Medicine" icon={Users} />
-        <StatCard label="Verified Arrivals" value={String(verifiedArrivals.length)} note="On-site via 2nd QR" icon={ShieldCheck} />
-        <StatCard label="Absent / Grace" value="1" note="Needs staff review" icon={AlertTriangle} />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-12 items-start">
-        <Card className="lg:col-span-5 min-w-0">
-          <CardHeader title="Assigned Counters (Sample)" />
-          <div className="space-y-3">
-            {DEMO_COUNTERS.map((c) => (
-              <div key={c.id} className="flex flex-col gap-2 rounded-xl border border-line bg-surface-muted/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink-900 truncate">{c.label}</p>
-                  <p className="text-xs text-ink-600 truncate">{c.operator}</p>
-                </div>
-                <StatusBadge status={c.status} />
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <div className="lg:col-span-7 space-y-6 min-w-0">
-          <Card className="min-w-0">
-            <CardHeader title="Next Verified Arrivals (Sample)" subtitle="Sorted by priority: Emergency → Priority → Standard." />
-            <div className="divide-y divide-line">
-              {verifiedArrivals.map((t) => (
-                <div key={t.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <span className="text-base font-semibold text-ink-900 tabular-nums mr-3">{t.tokenCode}</span>
-                    <span className="text-xs text-ink-500">Visitor {t.initials}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <PriorityBadge level={t.priorityLevel} />
-                    <StatusBadge status={t.status} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="min-w-0">
-            <CardHeader title="Currently Called / In Service" />
-            <div className="grid gap-3 sm:grid-cols-2">
-              {activeNow.map((t) => (
-                <div key={t.id} className="rounded-xl border border-line bg-surface-muted/40 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ink-900 tabular-nums">{t.tokenCode}</span>
-                    <StatusBadge status={t.status} />
-                  </div>
-                  <p className="mt-1.5 text-xs text-ink-600">Visitor {t.initials} · {t.counter}</p>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      </div>
+          }
+        />
+      )}
     </DashboardLayout>
   );
 }

@@ -10,12 +10,12 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 11 — Turso / `@libsql/client` migration (**Completed locally**; live Turso cloud smoke test skipped until credentials provided)
-- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` + live Staff/Admin dashboards (unchanged; production build green)
-- **Backend (`server/`):** Express (`^4.21.2`) + unified async **`@libsql/client`** (local `file:local.db` & remote Turso via `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`) + `qrcode` + `socket.io` + deterministic `predictionService` + single-service `client/dist` serving + `db:sync` safe transfer utility
-- **CI/CD (`.github/workflows/ci.yml`):** Automated Node.js 24 install, client build, server test suite, and 18-route SSR smoke check
-- **Tests (`tests/`):** `51/51` executed `node:test` tests passing (`0` failed, `1` live Turso test skipped without cloud credentials) + `50/50` concurrent token load test (`192ms`) + `18/18` SSR routes verified
-- **Remaining Before Live Launch (Phase 12):** Provision Turso database + hosting provider (`PD-006`), run live Turso smoke test, run on-device mobile HTTPS camera check (`ENV-002`), and visual spot-check (`ENV-004`)
+- **Phase:** Phase 12 — Production integration & live launch (**In Progress** — deployed on Render + live Turso DB; bootstrap CLI & live-only portals complete; awaiting one-time `db:bootstrap` execution)
+- **Live URL:** `https://queueless-dxq4.onrender.com` (`/api/v1/health` → `200`, Turso `connected`, WSS & CSRF verified)
+- **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` — zero demo banners or mock tokens on `/customer`, `/staff`, or `/admin`
+- **Backend (`server/`):** Express (`^4.21.2`) + unified async **`@libsql/client`** (local `file:local.db` & live Turso) + `qrcode` + `socket.io` + one-time `db:bootstrap` CLI (`bootstrapAdmin.js`)
+- **Tests (`tests/`):** `52/52` executed `node:test` tests passing (`0` failed, `1` live Turso env-gated test skipped) + `50/50` concurrent token load test + `18/18` SSR routes verified (zero demo-banner leaks)
+- **Remaining Action:** Run `npm --prefix server run db:bootstrap` once with your chosen establishment & admin password, verify authenticated Render login/QR/WSS flow, and run mobile HTTPS camera check (`ENV-002`)
 
 ---
 

@@ -160,6 +160,16 @@ node server/src/db/syncToTurso.js --from file:server/local.db
 
 For remote **Turso** databases, rely on Turso managed backups and point-in-time recovery instead of local file-copy CLIs (`backup.js` / `restore.js` explicitly guard against remote URLs).
 
+### 6.5 One-Time Production Bootstrap (`npm run db:bootstrap`)
+Creates the initial establishment, default `queue_settings`, department, service, counter (`CLOSED`), and first `ADMIN` account atomically via CLI (no public `/setup` endpoint exists). Refuses to run if any `ADMIN` already exists:
+
+```bash
+# Interactive mode (password input is hidden; uses server/.env Turso config)
+npm --prefix server run db:bootstrap
+```
+
+Or provide temporary `BOOTSTRAP_ESTABLISHMENT_NAME`, `BOOTSTRAP_ESTABLISHMENT_CATEGORY`, `BOOTSTRAP_TIMEZONE`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` environment variables (remove them immediately after bootstrap).
+
 ---
 
 ## 7. Health Checks, Logging & Troubleshooting

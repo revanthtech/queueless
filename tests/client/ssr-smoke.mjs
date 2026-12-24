@@ -66,8 +66,21 @@ try {
   assert.ok(rendered['/register'].includes('Scan Entrance Registration QR'));
   assert.ok(rendered['/register'].includes('Enter code manually'));
   assert.ok(rendered['/verify-arrival/arr_sample_token_1234'].includes('Confirm your arrival'));
+  assert.ok(rendered['/customer'].includes('Scan Entrance QR'), '/customer missing Scan Entrance QR CTA');
+  assert.ok(rendered['/customer/track'].includes('Track live token'), '/customer/track missing live lookup');
+  assert.ok(rendered['/customer/token'].includes('Scan Entrance QR'), '/customer/token missing Scan Entrance QR CTA');
+  assert.ok(rendered['/staff'].includes('Staff sign-in required'), '/staff missing sign-in prompt');
+  assert.ok(rendered['/staff/queue'].includes('Staff sign-in required'), '/staff/queue missing sign-in prompt');
+  assert.ok(rendered['/admin'].includes('Admin sign-in required'), '/admin missing sign-in prompt');
+  assert.ok(rendered['/admin/establishments'].includes('Admin sign-in required'), '/admin/establishments missing sign-in prompt');
   assert.ok(rendered['/admin/qr-codes'].includes('QR'));
   assert.ok(rendered['/admin/settings'].includes('Settings'));
+
+  for (const [route, html] of Object.entries(rendered)) {
+    assert.ok(!html.includes('Demo preview data'), `${route} still renders Demo preview data banner`);
+    assert.ok(!html.includes('Backend APIs and live Socket.IO updates are not connected'), `${route} still renders stale Phase 2 notice`);
+    assert.ok(!html.includes('Live updates connect in Phase 5'), `${route} still renders stale Phase 5 notice`);
+  }
 
   for (const customerRoute of ['/customer', '/customer/track', '/customer/token', '/customer/token/trk_sample_token_1234567890']) {
     const html = rendered[customerRoute];

@@ -5,54 +5,54 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 11: Turso Database Migration (`@libsql/client`)** — **Completed locally** (`P11-01`–`P11-07` done, verified, committed & pushed; live Turso cloud verification pending credentials)
-- **Next Phase:** Phase 12 — External cloud deployment (Turso + HTTPS/WSS host `PD-006`) & final verification (**Not Started**)
+- **Phase 12: Live Cloud Deployment & Production Integration** — **In Progress** (Render live at `https://queueless-dxq4.onrender.com`, Turso migrated & verified, bootstrap CLI added, all demo fallbacks removed from Customer/Staff/Admin portals; awaiting one-time `db:bootstrap` admin creation by user)
 
 ---
 
 ## 2. Last Completed Task
-- **P11-01 through P11-07:** Installed `@libsql/client` (`0` vulnerabilities), built unified async DB client/helpers (`server/src/db/client.js` with `file:local.db` & Turso support, `opChain` local serialization, `transaction('write')` rollback & retries, FK check, URL credential masking), migrated `migrate.js`, `seed.js`, all 10 repositories, all 5 services (with transaction-scoped repos), all 6 controllers, `middleware/auth.js`, `socketServer.js`, and `server.js`; added `syncToTurso.js` (`npm run db:sync`); migrated all test suites + added `p11-libsql-migration.test.js` & `load-test-tokens.mjs`.
+- **P12-01 through P12-03:**
+  - Verified live Render `/api/v1/health` (`200`, Turso `connected`), auth `401` guards, CSRF `403` mismatch rejection, API `404` JSON isolation, and Socket.IO polling + `wss://` unauthenticated room denials.
+  - Added secure one-time CLI `server/src/db/bootstrapAdmin.js` (`npm run db:bootstrap`) — atomic, refuses re-run if any `ADMIN` exists, interactive hidden password prompt or `BOOTSTRAP_*` env vars, zero HTTP setup endpoint.
+  - Replaced hardcoded demo pages on `/customer`, `/customer/track`, `/customer/token` with `ActiveTokenLookup.jsx` (auto-redirects to `LiveTokenPage` via `queueless_last_tracking_token` or shows honest QR scan + lookup empty state).
+  - Replaced signed-out demo previews on `/staff`, `/staff/queue`, `/admin`, `/admin/establishments` with clean Sign-in prompts (with `LoadingState` during session check).
 
 ---
 
 ## 3. Current Task
-- None active (Phase 11 complete locally; paused cleanly before Phase 12 cloud provisioning).
+- Waiting for user to run **`npm.cmd --prefix server run db:bootstrap`** once locally (or in Render Shell) using their own real admin email & strong password so the first establishment + `ADMIN` exist in Turso.
 
 ---
 
-## 4. Pending Tasks (Phase 12)
-- Provision Turso database and set `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` on host secret manager.
-- Run live Turso smoke test (`tests/server/p11-libsql-migration.test.js`) and optional `npm --prefix server run db:sync`.
-- Select & deploy Node.js 24 host (`PD-006` / `UA-010`, e.g., Render / equivalent HTTPS/WSS host — no persistent disk required once Turso is live!).
-- Execute real mobile HTTPS camera scan (`ENV-002`) & visual browser spot-check (`ENV-004`), capture screenshots, and tag `v1.0.0`.
+## 4. Pending Tasks
+- **`P12-04` (Blocked on user credentials):** Run `npm.cmd --prefix server run db:bootstrap` against Turso, then verify live Render login (`HttpOnly; Secure; SameSite=Lax`), `/admin/qr-codes` poster generation, customer registration → tracking → arrival verification, and live authenticated `wss://` Socket.IO room updates.
+- Real mobile HTTPS camera scan check (`ENV-002`) on Android Chrome & iOS Safari.
+- Live visual spot-check (`ENV-004`) and optional `v1.0.0` tag.
 
 ---
 
 ## 5. Known Issues & Remaining Blockers
-- **Live Turso verification pending:** `P11 Live Turso integration smoke test` skipped cleanly because `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are not set in this local environment.
-- **`PD-006` / `UA-010`:** Hosting provider not yet provisioned for live launch.
+- **Empty Turso tables (`establishments=0`, `users=0`):** Expected until user executes `db:bootstrap` with their own chosen admin email & password.
 - **`ENV-002`:** Real mobile browser camera scanning (`html5-qrcode`) requires HTTPS on Android Chrome & iOS Safari.
 - **`ENV-004`:** Automated Chrome browser QA unavailable (`DevToolsActivePort` missing).
 - **`ENV-005`:** PowerShell execution policy blocks `npm.ps1` — use `npm.cmd`.
 
 ---
 
-## 6. Files Changed (Phase 11)
-- Config & DB: `server/src/config/env.js`, `server/src/db/{client,migrate,seed,syncToTurso,backup,restore}.js`, `server/.env.example`, `server/package.json`, `server/package-lock.json`
-- Repositories (10), Services (5), Controllers (6), `middleware/auth.js`, `realtime/socketServer.js`, `server.js`
-- Tests: all 11 existing suites migrated + `tests/server/p11-libsql-migration.test.js` + `tests/server/load-test-tokens.mjs`
-- Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{DATABASE_DESIGN,API_DOCUMENTATION,DEPLOYMENT,TESTING,TECHNICAL_DECISIONS}.md`, `project-management/{MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,KNOWN_ISSUES,HANDOFF}.md`
+## 6. Files Changed (Phase 12)
+- Server: `server/src/db/bootstrapAdmin.js`, `server/package.json`
+- Client: `client/src/components/customer/ActiveTokenLookup.jsx`, `client/src/pages/customer/{CustomerDashboardPage,QueueTrackingPage,TokenDetailsPage}.jsx`, `client/src/pages/staff/{StaffDashboardPage,QueueManagementPage}.jsx`, `client/src/pages/admin/{AdminDashboardPage,EstablishmentManagementPage}.jsx`
+- Tests: `tests/server/p12-bootstrap-and-live.test.js`, `tests/client/ssr-smoke.mjs`
+- Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{DEPLOYMENT,TESTING}.md`, `project-management/{TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
 
 ---
 
 ## 7. Tests Performed
-- `node --test --test-timeout=15000 tests/server/*.test.js` — **51/51 passed, 0 failed, 1 skipped** (`8399.38ms`; live Turso test skipped without cloud credentials).
-- `node tests/server/load-test-tokens.mjs` — **PASS**: `50/50` concurrent registrations on `file:load-local.db` received unique sequential tokens (`LD-001`–`LD-050`) in **`192ms`**.
-- `npm.cmd --prefix client run build` — **Passed** (`13.11s`, `1741` modules).
-- `node tests/client/ssr-smoke.mjs` — **18/18 routes rendered**, `extractQrToken` & role nav isolation passed.
+- `node --test --test-timeout=15000 tests/server/*.test.js` — **52 passed, 0 failed, 1 skipped** (`13965.88ms`), including `p12-bootstrap-and-live.test.js`.
+- `npm.cmd --prefix client run build` — **Passed** (`12.77s`, `1740` modules).
+- `node tests/client/ssr-smoke.mjs` — **18/18 routes rendered**, zero demo-banner leaks, strict role nav isolation passed.
 
 ---
 
 ## 8. Exact Next Action
-1. Provision a Turso database and your preferred Node.js 24 HTTPS/WSS host (`PD-006`).
-2. Run migrations & live Turso verification (`npm --prefix server run db:migrate`, `npm --prefix server test` with Turso env vars set), then deploy following [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md).
+1. Once Render finishes auto-deploying this commit, run `npm.cmd --prefix server run db:bootstrap` once against your Turso database (uses `server/.env` automatically; password prompt is hidden).
+2. Sign in at `https://queueless-dxq4.onrender.com/login`, create Step 1 & Step 2 QR codes at `/admin/qr-codes`, open a counter at `/staff`, and run an end-to-end scan/verify test on mobile (`ENV-002`).

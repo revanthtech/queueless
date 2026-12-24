@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.12.0-alpha] — 2026-12-24
+
+### Added, Changed & Verified — Phase 12: Production Integration Fixes & Secure Bootstrap
+
+- **Secure One-Time Production Bootstrap CLI (`server/src/db/bootstrapAdmin.js`, `npm run db:bootstrap`):**
+  - CLI-only (no public setup endpoint); atomically creates the first establishment, default `queue_settings`, department, service, counter (`CLOSED`), and `ADMIN` account inside an explicit `@libsql/client` write transaction.
+  - Refuses to run if any `ADMIN` already exists; validates email, IANA timezone, category, and password strength (`10–128` chars, rejects placeholders); supports interactive hidden TTY password prompt or `BOOTSTRAP_*` env vars (never hardcoded or logged).
+- **Live Customer Entry UX (`ActiveTokenLookup.jsx`, `CustomerDashboardPage`, `QueueTrackingPage`, `TokenDetailsPage`):**
+  - Removed all hardcoded `DEMO_*` tokens and `<DemoNoticeBanner />` from `/customer`, `/customer/track`, and `/customer/token`.
+  - Automatically redirects to the live Socket.IO-backed `LiveTokenPage` when `queueless_last_tracking_token` exists in `sessionStorage`; otherwise renders an honest empty state linking to `/register` + manual tracking-link lookup.
+- **Staff & Admin Portal Cleanup (`StaffDashboardPage`, `QueueManagementPage`, `AdminDashboardPage`, `EstablishmentManagementPage`):**
+  - Replaced signed-out demo fallbacks and stale Phase 2 banners with role-appropriate Sign-in prompts linking to `/login` (with loading state while `useAuth()` resolves), preserving 100% of live authenticated API + Socket.IO workflows.
+- **Tests (`tests/server/p12-bootstrap-and-live.test.js`, `tests/client/ssr-smoke.mjs`):**
+  - Added automated bootstrap validation, rollback, re-run refusal, no-`/setup`-endpoint, and production-cookie login/QR/logout tests.
+  - Added SSR assertions confirming zero routes render `"Demo preview data"` or stale Phase 2/5 notices.
+
+### Verified
+
+- `node --test --test-timeout=15000 tests/server/*.test.js`: **52 passed, 0 failed, 1 skipped** (`13965.88ms`).
+- `npm.cmd --prefix client run build`: **Passed** (`12.77s`, `1740` modules; main bundle shrunk `438.00 → 413.93 kB`).
+- `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks, strict role nav isolation passed.
+- Pending manual step: run `npm.cmd --prefix server run db:bootstrap` once against live Turso with your chosen admin email & password, then execute live authenticated login/QR/WSS verification on Render.
+
+---
+
 ## [0.11.0-alpha] — 2026-12-24
 
 ### Changed, Added & Verified — Phase 11: Turso / `@libsql/client` Async Database Migration

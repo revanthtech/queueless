@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
-import { DemoNoticeBanner } from '../../components/common/DemoNoticeBanner';
 import { ConnectionStatusBadge } from '../../components/common/ConnectionStatusBadge';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card } from '../../components/ui/Card';
@@ -23,7 +22,6 @@ import { StatusBadge, PriorityBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { DEMO_STAFF_QUEUE } from '../../services/demoData';
 import { apiClient } from '../../services/apiClient';
 import { useAuth } from '../../hooks/useAuth';
 import { useStaffRealtime } from '../../hooks/useStaffRealtime';
@@ -574,81 +572,24 @@ export function QueueManagementPage() {
     );
   }
 
-  // Signed-out preview mode
-  const filteredDemo = DEMO_STAFF_QUEUE.filter((item) => {
-    if (!matchesFilter(item, activeFilter)) return false;
-    const q = searchQuery.trim().toLowerCase();
-    return !q || item.tokenCode.toLowerCase().includes(q) || item.initials.toLowerCase().includes(q);
-  });
-
   return (
     <DashboardLayout role="staff">
-      <DemoNoticeBanner compact className="mb-5" />
       <PageHeader
-        eyebrow="Operations Preview"
-        title="General Medicine — Queue"
-        description="Sign in at /login for live queue controls, manual arrival override, delays, and priority audits."
-        actions={
+        eyebrow="Live Queue Operations"
+        title="Queue Management"
+        description="Sign in with a Staff or Admin account to call next, verify arrivals, declare delays, and manage priorities."
+      />
+      <EmptyState
+        icon={Lock}
+        title="Staff sign-in required"
+        description="Live queue controls and real-time Socket.IO updates are restricted to authorized Staff and Admin accounts."
+        action={
           <Button as={Link} to="/login">
             <Lock className="h-4 w-4" aria-hidden="true" />
             Sign in for live controls
           </Button>
         }
       />
-
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between mb-5">
-        <div className="flex flex-wrap gap-2">
-          {FILTER_DEFS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setActiveFilter(f.id)}
-              className={cn(
-                'min-h-10 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer',
-                activeFilter === f.id ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-surface text-ink-700',
-              )}
-            >
-              {f.label} ({DEMO_STAFF_QUEUE.filter((i) => matchesFilter(i, f.id)).length})
-            </button>
-          ))}
-        </div>
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search sample token…"
-          className="min-h-10 w-full lg:w-64 rounded-xl border border-line-strong bg-surface px-3.5 text-sm"
-        />
-      </div>
-
-      {filteredDemo.length === 0 ? (
-        <EmptyState icon={AlertCircle} title="No sample tokens match" description="Reset your filter to view all demo tokens." />
-      ) : (
-        <Card padding="none" className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-line bg-surface-muted/60 text-xs font-semibold uppercase tracking-wide text-ink-600">
-                  <th className="px-4 py-3.5">Token</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5">Priority</th>
-                  <th className="px-4 py-3.5">Est. Window</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line text-sm">
-                {filteredDemo.map((row) => (
-                  <tr key={row.id}>
-                    <td className="px-4 py-3.5 font-semibold text-ink-900 tabular-nums">{row.tokenCode}</td>
-                    <td className="px-4 py-3.5"><StatusBadge status={row.status} /></td>
-                    <td className="px-4 py-3.5"><PriorityBadge level={row.priorityLevel} /></td>
-                    <td className="px-4 py-3.5 text-xs text-ink-700 tabular-nums">{row.windowRange}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
     </DashboardLayout>
   );
 }

@@ -130,4 +130,15 @@
 | P11-04 | Enforce explicit write-transaction atomicity across queue/auth/QR mutations | Reliability | Completed | P11-03 | Transaction-scoped repos inside `runInTransaction`; rollback verified |
 | P11-05 | Port migrations, seed & add safe `db:sync` local-to-Turso transfer utility | Database | Completed | P11-02 | `syncToTurso.js` uses dependency-ordered `INSERT OR IGNORE` + row count & index verification |
 | P11-06 | Update all test suites, add Phase 11 tests & 50-concurrent load test | Testing | Completed | P11-03–P11-05 | `51/51` passed, `0` failed, `1` live Turso test skipped (no cloud creds); load test `50/50` in `192ms` |
-| P11-07 | Update `.env.example`, docs & handoff files for local + Turso | Docs | Completed | P11-06 | Ready for Phase 12 external Turso + hosting deployment |
+| P11-07 | Update `.env.example`, docs & handoff files for local + Turso | Docs | Completed | P11-06 | Live Turso migration `001_initial_schema` applied & verified (`15` tables, `14` indexes, `foreign_keys=1`) |
+
+---
+
+## Phase 12: Live Cloud Deployment & Production Integration
+
+| ID | Task | Area | Status | Dependencies | Notes |
+| --- | --- | --- | --- | --- | --- |
+| P12-01 | Deploy single-service app on Render + connect live Turso DB | DevOps | Completed | P11-07 | Live at `https://queueless-dxq4.onrender.com`; `/api/v1/health` `200`, CSRF `403`, WSS verified |
+| P12-02 | Add secure one-time `db:bootstrap` CLI (`bootstrapAdmin.js`) | Security | Completed | P12-01 | Atomic, refuses re-run if `ADMIN` exists, hidden TTY password prompt, no HTTP `/setup` route |
+| P12-03 | Remove all demo fallbacks from `/customer*`, `/staff*`, `/admin*` | Frontend | Completed | P12-01 | `ActiveTokenLookup` redirects to live token or honest empty state; Staff/Admin show Sign-in prompts |
+| P12-04 | Run `db:bootstrap` on Turso & verify live Render auth/QR/WSS flow | QA | Blocked | P12-02 | User must run `npm.cmd --prefix server run db:bootstrap` with chosen admin email & strong password |

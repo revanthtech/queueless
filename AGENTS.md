@@ -9,7 +9,7 @@
 - **Project Name:** QueueLess
 - **Product Vision:** A smart QR-based queue management and return-time prediction platform that helps customers avoid unnecessary physical waiting at hospitals, clinics, salons, diagnostic centres, and service centres.
 - **Core Concept:** `SCAN → GET TOKEN → LEAVE → TRACK → RETURN → VERIFY → GET SERVED`
-- **Current Phase:** Phase 11 — Turso/libSQL async database migration (`@libsql/client`) completed locally (`file:local.db` & Turso-ready config; `51/51` executed tests passing, `1` live Turso smoke test skipped pending cloud credentials). Ready for Phase 12 cloud deployment (Turso + hosting selection `PD-006`).
+- **Current Phase:** Phase 12 — Production integration & live launch (deployed on Render `https://queueless-dxq4.onrender.com` with live Turso DB; production bootstrap CLI added, demo banners removed from all portals; awaiting one-time `db:bootstrap` admin creation + authenticated live smoke test).
 - **Non-Negotiable Domain Rule:** **Never promise exact waiting times.** Always present **estimated return windows** (e.g., *"Estimated return window: 11:20 AM – 11:35 AM"*), clearly framed as estimates that may shift with live queue conditions.
 
 ---
@@ -61,7 +61,7 @@ QueueLess/
 │   └── HANDOFF.md
 ├── client/          # React + JavaScript + Vite + Tailwind CSS v4 + html5-qrcode + socket.io-client (Phase 8 complete)
 ├── server/          # Node.js + Express.js + @libsql/client (local file:local.db / Turso) + qrcode + socket.io (Phase 11 complete)
-└── tests/           # Automated server tests (node:test, Phase 11: 51/51 passed, 1 skipped) + load test + CI SSR smoke
+└── tests/           # Automated server tests (node:test, Phase 12: 52/52 passed, 1 skipped) + load test + CI SSR smoke
 ```
 
 ---

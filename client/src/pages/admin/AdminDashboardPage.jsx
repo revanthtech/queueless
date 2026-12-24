@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   Ticket,
   ShieldCheck,
   Target,
@@ -9,29 +8,25 @@ import {
   Building2,
   ClipboardList,
   BarChart3,
-  Clock,
   Lock,
   LogOut,
   QrCode,
 } from 'lucide-react';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
-import { DemoNoticeBanner } from '../../components/common/DemoNoticeBanner';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { StatCard } from '../../components/ui/StatCard';
 import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { DEMO_ADMIN_STATS, DEMO_PRIORITY_AUDIT } from '../../services/demoData';
 import { apiClient } from '../../services/apiClient';
 import { useAuth } from '../../hooks/useAuth';
 import { formatIsoTimeLocal } from '../../utils/formatters';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
-const STAT_ICONS = [Ticket, ShieldCheck, Target, AlertCircle];
-
 export function AdminDashboardPage() {
   useDocumentTitle('Admin Overview');
-  const { user, logout } = useAuth();
+  const { user, loading: authLoading, logout } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
 
   const [summary, setSummary] = useState(null);
@@ -170,52 +165,26 @@ export function AdminDashboardPage() {
 
   return (
     <DashboardLayout role="admin">
-      <DemoNoticeBanner compact className="mb-5" />
       <PageHeader
         eyebrow="Administration & Oversight"
         title="Operations & analytics overview"
-        description="Preview layout shown. Sign in as Admin to access live metrics, CRUD, printable QR posters, and audit logs."
-        actions={
-          <div className="flex flex-wrap gap-2">
+        description="Sign in with an Admin account to view live analytics, manage departments/services/counters, configure settings, and print QR posters."
+      />
+      {authLoading ? (
+        <LoadingState label="Checking session…" />
+      ) : (
+        <EmptyState
+          icon={Lock}
+          title="Admin sign-in required"
+          description="Operational analytics and venue administration require an authenticated Admin session."
+          action={
             <Button as={Link} to="/login">
               <Lock className="h-4 w-4" aria-hidden="true" />
               Sign in as Admin
             </Button>
-            <Button as={Link} to="/admin/establishments" variant="secondary">
-              Manage venue
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        }
-      />
-
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 mb-6">
-        {DEMO_ADMIN_STATS.map((stat, idx) => (
-          <StatCard key={stat.label} label={stat.label} value={stat.value} note={stat.note} icon={STAT_ICONS[idx]} />
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-12 items-start">
-        <Card className="lg:col-span-7">
-          <CardHeader title="Priority & Emergency Audit Log (Sample)" />
-          <div className="divide-y divide-line">
-            {DEMO_PRIORITY_AUDIT.map((entry) => (
-              <div key={entry.id} className="flex flex-col gap-1 py-3 first:pt-1 last:pb-1 sm:flex-row sm:justify-between">
-                <p className="text-sm font-semibold text-ink-900">
-                  {entry.tokenCode} · {entry.change} <span className="text-xs font-normal text-ink-600">({entry.reason})</span>
-                </p>
-                <span className="text-xs text-ink-500">{entry.time}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-        <Card className="lg:col-span-5">
-          <CardHeader title="Live Admin Modules" action={<Clock className="h-4 w-4 text-brand-700" />} />
-          <p className="text-sm text-ink-600 leading-relaxed">
-            Sign in at <Link to="/login" className="font-medium text-brand-700 hover:underline">/login</Link> to manage departments, services, counters, staff accounts, queue settings, and printable dual-QR posters.
-          </p>
-        </Card>
-      </div>
+          }
+        />
+      )}
     </DashboardLayout>
   );
 }

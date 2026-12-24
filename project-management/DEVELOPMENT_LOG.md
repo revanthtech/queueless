@@ -4,6 +4,21 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 12: Production Integration Fixes & Secure Bootstrap (`P12-01`–`P12-03`)
+
+- **Summary:** Diagnosed live Render deployment (`https://queueless-dxq4.onrender.com`): backend, Turso, CSRF, and Socket.IO WSS are healthy, while Turso had `0` rows across all 14 domain tables and `/customer*` still rendered Phase 2 mock fixtures. Implemented secure one-time `bootstrapAdmin.js` CLI, replaced `/customer`, `/customer/track`, and `/customer/token` mock pages with live `ActiveTokenLookup` (auto-redirects to `LiveTokenPage` via `sessionStorage` or shows honest QR scan + lookup empty state), and replaced signed-out Staff/Admin demo fallbacks with clean Sign-in prompts.
+- **Files Created / Updated:**
+  - Server: `server/src/db/bootstrapAdmin.js`, `server/package.json` (`db:bootstrap`)
+  - Client: `client/src/components/customer/ActiveTokenLookup.jsx`, `client/src/pages/customer/{CustomerDashboardPage,QueueTrackingPage,TokenDetailsPage}.jsx`, `client/src/pages/staff/{StaffDashboardPage,QueueManagementPage}.jsx`, `client/src/pages/admin/{AdminDashboardPage,EstablishmentManagementPage}.jsx`
+  - Tests: `tests/server/p12-bootstrap-and-live.test.js`, `tests/client/ssr-smoke.mjs` (added zero-demo-banner assertions)
+- **Tests Executed:**
+  - `node --test --test-timeout=15000 tests/server/*.test.js`: **52 passed, 0 failed, 1 skipped** (`13965.88ms`).
+  - `npm.cmd --prefix client run build`: **Passed** (`12.77s`, `1740` modules).
+  - `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks & role nav isolation passed.
+- **Remaining Manual Step:** User runs `npm.cmd --prefix server run db:bootstrap` once with their own admin email & password to populate Turso, then tests live Render `/login`, QR poster generation, customer scan, and authenticated WSS.
+
+---
+
 ## 2026-12-24 — Phase 11: Turso / `@libsql/client` Async Database Migration (`P11-01`–`P11-07`)
 
 - **Summary:** Migrated the entire backend from synchronous `node:sqlite` (`DatabaseSync`) to a single unified asynchronous **`@libsql/client`** implementation supporting both local `file:local.db` and remote Turso (`TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`), preserving all existing REST/Socket.IO contracts, cookies, scrypt hashing, RBAC, establishment isolation, and prediction math.

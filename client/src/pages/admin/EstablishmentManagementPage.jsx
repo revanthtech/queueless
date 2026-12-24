@@ -2,20 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Plus, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
-import { DemoNoticeBanner } from '../../components/common/DemoNoticeBanner';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { DEMO_ESTABLISHMENTS } from '../../services/demoData';
 import { apiClient } from '../../services/apiClient';
 import { useAuth } from '../../hooks/useAuth';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 export function EstablishmentManagementPage() {
   useDocumentTitle('Establishments');
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
 
   const [est, setEst] = useState(null);
@@ -258,34 +257,26 @@ export function EstablishmentManagementPage() {
 
   return (
     <DashboardLayout role="admin">
-      <DemoNoticeBanner compact className="mb-5" />
       <PageHeader
-        eyebrow="Configuration Preview"
+        eyebrow="Venue Configuration"
         title="Establishments"
         description="Sign in as Admin to create and manage departments, services, and counters."
-        actions={
-          <Button as={Link} to="/login">
-            <Lock className="h-4 w-4" aria-hidden="true" />
-            Sign in as Admin
-          </Button>
-        }
       />
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {DEMO_ESTABLISHMENTS.map((estItem) => (
-          <Card key={estItem.id} className="flex flex-col justify-between">
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-                  <Building2 className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <StatusBadge status={estItem.status} />
-              </div>
-              <h2 className="mt-4 text-base font-semibold text-ink-900">{estItem.name}</h2>
-              <p className="text-xs text-ink-500 mt-0.5">{estItem.category}</p>
-            </div>
-          </Card>
-        ))}
-      </div>
+      {authLoading ? (
+        <LoadingState label="Checking session…" />
+      ) : (
+        <EmptyState
+          icon={Lock}
+          title="Admin sign-in required"
+          description="Venue configuration is restricted to authorized Admin accounts."
+          action={
+            <Button as={Link} to="/login">
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              Sign in as Admin
+            </Button>
+          }
+        />
+      )}
     </DashboardLayout>
   );
 }
