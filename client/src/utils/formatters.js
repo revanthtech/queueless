@@ -36,6 +36,20 @@ export function formatMinutesAsTime(totalMinutes) {
   return `${hours12}:${String(minutes).padStart(2, '0')} ${period}`;
 }
 
+export function formatIsoTimeLocal(isoString) {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(11, 16);
+  }
+}
+
 export function cn(...classes) {
   return classes.filter(Boolean).join(' ');
 }

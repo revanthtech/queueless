@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added — Phase 4 Milestone P4-04: QR Scanner & Customer Registration Flow
+
+- Added Vite `/api` proxy, `apiClient.js`, `qrInput.js`, lazy-loaded `html5-qrcode` `QrScanner.jsx` (with camera troubleshooting & manual fallback), and `RegisterPage.jsx` (`/register`, `/register/:qrToken`).
+- Added `Scan Entry QR` CTA on `LandingPage.jsx` and `formatIsoTimeLocal` helper.
+
 ### Added — Phase 4 Milestone P4-03: Atomic Token Issuance & Arrival Verification APIs
 
 - Added `tokenRepository.js`, `queueService.js`, `tokenController.js`, and `tokenRoutes.js` (`POST /api/v1/public/tokens`, `GET /api/v1/public/tokens/:trackingToken`, `POST /api/v1/public/tokens/:trackingToken/verify-arrival`).

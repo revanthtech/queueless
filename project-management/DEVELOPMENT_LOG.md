@@ -4,6 +4,21 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 4 Milestone P4-04: QR Scanner & Customer Registration UI
+
+- **Summary:** Built the mobile-first `html5-qrcode` scanner component with accessible camera-permission troubleshooting and manual code/URL fallback, Vite `/api` proxy, API client wrapper, and customer `/register` + `/register/:qrToken` flow.
+- **Files Created / Updated:**
+  - `client/vite.config.js` (added `/api` proxy to `http://localhost:4000`)
+  - `client/src/services/apiClient.js`, `client/src/utils/qrInput.js`, `client/src/utils/formatters.js` (`formatIsoTimeLocal`)
+  - `client/src/components/common/QrScanner.jsx` (lazy dynamic `import('html5-qrcode')`, clean camera teardown, manual fallback)
+  - `client/src/pages/customer/RegisterPage.jsx` (server-validated QR, wait ranges only, travel buffer, idempotency key, duplicate-submit guard)
+  - Updated `client/src/routes/AppRoutes.jsx` (`/register`, `/register/:qrToken`) and `client/src/pages/public/LandingPage.jsx` (`Scan Entry QR` CTA)
+- **Tests Executed:**
+  - `npm.cmd --prefix client run build`: **Passed** (`11.91s`, `1701` modules; `html5-qrcode` lazy-chunked into `esm-D8yg_Z1A.js`).
+  - `verify-phase2.mjs`: **All passed** (10 existing routes + 14 role-isolation assertions + staff sorting + admin card check).
+
+---
+
 ## 2026-12-24 — Phase 4 Milestone P4-03: Atomic Token Issuance & Arrival Verification APIs
 
 - **Summary:** Implemented atomic daily token numbering (`BEGIN IMMEDIATE` + `daily_token_sequences`), idempotent duplicate prevention (`idempotency_key`), private opaque `tracking_token` lookup, and strict server-side second-QR arrival verification (`POST /api/v1/public/tokens/:trackingToken/verify-arrival`).

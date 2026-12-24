@@ -5,23 +5,22 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 4: Customer registration and QR tokens** — **In Progress** (`P4-01`, `P4-02`, `P4-03` completed; next: `P4-04`)
+- **Phase 4: Customer registration and QR tokens** — **In Progress** (`P4-01`–`P4-04` completed; next: `P4-05`)
 
 ---
 
 ## 2. Last Completed Task
-- **P4-03:** Implemented atomic daily token issuance (`daily_token_sequences`, `BEGIN IMMEDIATE`), `idempotency_key` deduplication, private `tracking_token` fetch, and server-validated arrival verification (`verify-arrival`) with `26/26` server tests passing.
+- **P4-04:** Implemented Vite `/api` proxy, `apiClient.js`, `qrInput.js`, lazy-loaded `QrScanner.jsx` (`html5-qrcode` + manual fallback), and `RegisterPage.jsx` (`/register`, `/register/:qrToken`). Production build (`11.91s`) and SSR regression checks passed.
 
 ---
 
 ## 3. Current Task
-- None active — ready to start **`P4-04`** (frontend `apiClient.js`, `html5-qrcode` scanner component with manual fallback, Vite dev proxy, and customer `/register` flow).
+- None active — ready to start **`P4-05`** (live Digital Token Card view at `/customer/token/:trackingToken` and Arrival Verification view at `/verify-arrival/:qrToken`).
 
 ---
 
 ## 4. Pending Tasks
-- **`P4-04`:** Build `html5-qrcode` scanner component with camera permission fallback + manual code entry, `apiClient.js`, Vite `/api` proxy, and `/register` + `/register/:qrToken` registration flow.
-- **`P4-05`:** Connect live Digital Token Card & Tracking page (`/customer/token/:trackingToken`, `/customer/track/:trackingToken`, `/verify-arrival/:qrToken`) to real backend APIs while preserving the clearly labeled demo preview on `/customer`.
+- **`P4-05`:** Build real server-backed Digital Token Card (`/customer/token/:trackingToken`) and Arrival Verification flow (`/verify-arrival/:qrToken`) reusing `QrScanner` and `apiClient`, run full end-to-end backend+frontend verification, update final Phase 4 docs, commit & push.
 
 ---
 

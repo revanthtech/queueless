@@ -90,12 +90,16 @@ export function LandingPage() {
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button as={Link} to="/customer" size="lg">
+                <Button as={Link} to="/register" size="lg">
+                  <QrCode className="h-4 w-4" aria-hidden="true" />
+                  Scan Entry QR
+                </Button>
+                <Button as={Link} to="/customer" variant="secondary" size="lg">
                   Explore Customer Portal
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
-                <Button as={Link} to="/how-it-works" variant="secondary" size="lg">
-                  See how it works
+                <Button as={Link} to="/how-it-works" variant="ghost" size="lg">
+                  How it works
                 </Button>
               </div>
 
