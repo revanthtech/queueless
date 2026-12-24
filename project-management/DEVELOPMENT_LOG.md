@@ -4,6 +4,20 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 4 Milestone P4-02: QR Validation, Generation & Admin Lifecycle APIs
+
+- **Summary:** Implemented opaque QR code generation (`qrcode` SVG + PNG data URL), shared server-side QR validator enforcing separation between `REGISTRATION` and `ARRIVAL_VERIFICATION`, public registration QR service listing (estimated wait ranges only), and Admin QR CRUD/rotate/revoke endpoints scoped to the Admin's establishment.
+- **Files Created / Updated:**
+  - `server/src/utils/returnWindow.js` (range-only return window & timezone `service_date` helpers)
+  - `server/src/repositories/serviceRepository.js`, `server/src/repositories/qrRepository.js`
+  - `server/src/services/qrService.js`, `server/src/controllers/qrController.js`, `server/src/routes/qrRoutes.js`
+  - Wired into `server/src/routes/index.js`, `server/src/app.js`, `server/src/server.js`
+  - Added `tests/server/p4-02-qr.test.js`
+- **Tests Executed:**
+  - `npm.cmd --prefix server test`: **22/22 passed** (`2636.79ms`) — opaque SVG/data URL generation with zero PII/DB IDs, wait range output, wrong-type/unknown/expired/revoked rejection, atomic rotation, Admin RBAC & cross-establishment isolation.
+
+---
+
 ## 2026-12-24 — Phase 4 Milestone P4-01: QR Decisions & Package Setup
 
 - **Summary:** Recorded approved QR generation/scanning decision (`ADR-016`, resolving `PD-004` / `UA-004`) and installed `qrcode` in `server/` and `html5-qrcode` in `client/`.

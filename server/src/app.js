@@ -31,6 +31,7 @@ export function createApp(config, options = {}) {
       config,
       checkDb: options.checkDb,
       authService: options.authService,
+      qrService: options.qrService,
     }),
   );
 

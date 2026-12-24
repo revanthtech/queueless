@@ -50,7 +50,7 @@
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
 | P4-01 | Confirm QR code generation approach (PD-004) | Decision | Completed | Phase 3 | Approved `ADR-016`: `qrcode` (SVG/data URL) in `server/` + `html5-qrcode` in `client/` (both 0 vulnerabilities) |
-| P4-02 | Implement `REGISTRATION` QR validation & service listing API | Backend | Not Started | P3-03 | Reject `ARRIVAL_VERIFICATION` codes |
+| P4-02 | Implement `REGISTRATION` QR validation & service listing API | Backend | Completed | P3-03 | `qrcode` SVG/data URL gen, opaque URLs, Admin QR lifecycle (`POST`/`GET`/`rotate`/`revoke`), public `GET /api/v1/public/qr/:qrToken`, 22/22 server tests passing |
 | P4-03 | Implement atomic daily token sequence & idempotent token issuance API | Backend | Not Started | P4-02 | `BEGIN IMMEDIATE` transaction |
 | P4-04 | Build `html5-qrcode` registration scanner, fallbacks & service selection UI | Frontend | Not Started | P2-04, P4-02 | Mobile-first with permission fallback |
 | P4-05 | Build Customer Digital Token Card view | Frontend | Not Started | P4-03, P4-04 | Displays `tracking_token` session |

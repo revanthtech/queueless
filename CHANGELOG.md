@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added — Phase 4 Milestone P4-02: QR Generation & Validation APIs
+
+- Added `server/src/utils/returnWindow.js`, `serviceRepository.js`, `qrRepository.js`, `qrService.js` (`qrcode` SVG/data URL rendering of opaque URLs — zero PII/numeric IDs), `qrController.js`, and `qrRoutes.js`.
+- Added public `GET /api/v1/public/qr/:qrToken` (validates `REGISTRATION`, returns wait *ranges*) and Admin `GET/POST /api/v1/admin/qr-codes`, `POST /:id/rotate`, `PATCH /:id/revoke`.
+- Added `tests/server/p4-02-qr.test.js` (`22/22` server tests passing).
+
 ### Added — Phase 4 Milestone P4-01: QR Generation & Scanning Packages
 
 - Recorded `ADR-016` (`PD-004` resolved): `qrcode` (SVG / data URL generation) in `server/` and `html5-qrcode` (mobile camera scanning) in `client/`.

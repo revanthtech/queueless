@@ -5,23 +5,22 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 4: Customer registration and QR tokens** — **In Progress** (`P4-01` completed; next: `P4-02`)
+- **Phase 4: Customer registration and QR tokens** — **In Progress** (`P4-01` & `P4-02` completed; next: `P4-03`)
 
 ---
 
 ## 2. Last Completed Task
-- **P4-01:** Recorded `ADR-016` (`PD-004` / `UA-004` resolved) and installed `qrcode` in `server/` and `html5-qrcode` in `client/` (both `0` vulnerabilities). Existing tests & build stayed green.
+- **P4-02:** Implemented QR generation (`qrcode` SVG/data URL, opaque URLs only), strict server validator (`REGISTRATION` vs `ARRIVAL_VERIFICATION`, expired/revoked/unknown/cross-establishment checks), public `GET /api/v1/public/qr/:qrToken` (wait ranges only), Admin QR lifecycle endpoints, and `tests/server/p4-02-qr.test.js` (`22/22` passing).
 
 ---
 
 ## 3. Current Task
-- None active — ready to start **`P4-02`** (QR repository/service, `qrcode` SVG & data URL generation, Admin QR management endpoints, and public `GET /api/v1/public/qr/:qrToken` validation endpoint).
+- None active — ready to start **`P4-03`** (atomic daily token sequence, idempotent token issuance, private token fetch, and server-validated arrival verification endpoint).
 
 ---
 
 ## 4. Pending Tasks
-- **`P4-02`:** Implement QR validation & generation backend (`REGISTRATION` vs `ARRIVAL_VERIFICATION`) + automated tests.
-- **`P4-03`:** Implement atomic daily token sequence, idempotent token issuance, and server-validated arrival verification endpoint + concurrency/cross-establishment tests.
+- **`P4-03`:** Implement `tokenRepository`, `queueService`, `POST /api/v1/public/tokens`, `GET /api/v1/public/tokens/:trackingToken`, `POST /api/v1/public/tokens/:trackingToken/verify-arrival`, and concurrency/duplicate/cross-establishment tests.
 - **`P4-04`:** Build `html5-qrcode` scanner component with manual fallback and customer registration flow.
 - **`P4-05`:** Connect live digital token card & tracking view to backend APIs (preserving clearly marked demo preview on `/customer`).
 

@@ -5,7 +5,10 @@ import { runMigrations } from './db/migrate.js';
 import { createHealthRepository } from './repositories/healthRepository.js';
 import { createUserRepository } from './repositories/userRepository.js';
 import { createSessionRepository } from './repositories/sessionRepository.js';
+import { createQrRepository } from './repositories/qrRepository.js';
+import { createServiceRepository } from './repositories/serviceRepository.js';
 import { createAuthService } from './services/authService.js';
+import { createQrService } from './services/qrService.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
@@ -18,11 +21,15 @@ if (appliedMigrations.length > 0) {
 const healthRepo = createHealthRepository(db);
 const userRepo = createUserRepository(db);
 const sessionRepo = createSessionRepository(db);
+const qrRepo = createQrRepository(db);
+const serviceRepo = createServiceRepository(db);
 const authService = createAuthService({ config, userRepo, sessionRepo });
+const qrService = createQrService({ config, db, qrRepo, serviceRepo });
 
 const app = createApp(config, {
   checkDb: () => healthRepo.ping(),
   authService,
+  qrService,
 });
 const server = http.createServer(app);
 
