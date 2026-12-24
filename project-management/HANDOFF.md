@@ -10,7 +10,8 @@
 ---
 
 ## 2. Last Completed Task
-- Enforced strict arrival-verification rule before `Call` / `Call Next` across `staffRepository.js`, `staffQueueService.js`, and `QueueManagementPage.jsx` (`409 ARRIVAL_VERIFICATION_REQUIRED` for unverified tokens, `404 QUEUE_EMPTY` when empty, verified priority & emergency order preserved, audited manual override unchanged).
+- Redesigned customer token tracking (`LiveTokenPage.jsx`, `departureGuidance.js`, `formatters.js`, `tokenRepository.js`, `predictionService.js`, `queueService.js`) with a mobile-first queue hero, 4-step progress indicator, sticky `YOUR TURN NOW` staff-call alert (with optional chime/browser Notification opt-in and clean cancellation/completion/absent/missed handling), honest offline notice, collapsible travel-buffer preference, and establishment IANA timezone departure guidance showing `HEAD BACK NOW` instead of past times. Verified with `tests/server/p13-customer-ux.test.js`.
+- Previous: Enforced strict arrival-verification rule before `Call` / `Call Next` (`409 ARRIVAL_VERIFICATION_REQUIRED` for unverified tokens, `404 QUEUE_EMPTY` when empty, verified priority & emergency order preserved, audited manual override unchanged).
 - Previous (`P12-01`–`P12-03`):
   - Verified live Render `/api/v1/health` (`200`, Turso `connected`), auth `401` guards, CSRF `403` mismatch rejection, API `404` JSON isolation, and Socket.IO polling + `wss://` unauthenticated room denials.
   - Added secure one-time CLI `server/src/db/bootstrapAdmin.js` (`npm run db:bootstrap`) — atomic, refuses re-run if any `ADMIN` exists, interactive hidden password prompt or `BOOTSTRAP_*` env vars, zero HTTP setup endpoint.
@@ -39,18 +40,18 @@
 
 ---
 
-## 6. Files Changed (Phase 12)
-- Server: `server/src/db/bootstrapAdmin.js`, `server/package.json`
-- Client: `client/src/components/customer/ActiveTokenLookup.jsx`, `client/src/pages/customer/{CustomerDashboardPage,QueueTrackingPage,TokenDetailsPage}.jsx`, `client/src/pages/staff/{StaffDashboardPage,QueueManagementPage}.jsx`, `client/src/pages/admin/{AdminDashboardPage,EstablishmentManagementPage}.jsx`
-- Tests: `tests/server/p12-bootstrap-and-live.test.js`, `tests/client/ssr-smoke.mjs`
-- Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{DEPLOYMENT,TESTING}.md`, `project-management/{TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
+## 6. Files Changed (Latest)
+- Server: `server/src/repositories/tokenRepository.js`, `server/src/services/predictionService.js`, `server/src/services/queueService.js`
+- Client: `client/src/utils/formatters.js`, `client/src/utils/departureGuidance.js`, `client/src/pages/customer/LiveTokenPage.jsx`
+- Tests: `tests/server/p13-customer-ux.test.js`
+- Docs: `CHANGELOG.md`, `docs/TESTING.md`, `project-management/{DEVELOPMENT_LOG,HANDOFF}.md`
 
 ---
 
 ## 7. Tests Performed
-- `node --test --test-timeout=15000 tests/server/*.test.js` — **53 passed, 0 failed, 1 skipped** (`12096.43ms`), including new arrival-verification enforcement test and updated E2E/lifecycle tests.
-- `npm.cmd --prefix client run build` — **Passed** (`24.83s`, `1740` modules).
+- `npm.cmd --prefix client run build` — **Passed** (`8.34s`, `1741` modules).
 - `node tests/client/ssr-smoke.mjs` — **18/18 routes rendered**, zero demo-banner leaks, strict role nav isolation passed.
+- `node --test --test-timeout=15000 tests/server/*.test.js` — **58 passed, 0 failed, 1 skipped** (`11120.17ms`), including `tests/server/p13-customer-ux.test.js` (past/exact departure times, timezone rollovers, `formatDelayShiftMessage`, UX helpers, live `CALLED`/`TURN_CALLED`, call cancellation, `IN_SERVICE → COMPLETED`, offline disconnect/reconnect + REST resync).
 
 ---
 

@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.12.2-alpha] — 2026-12-24
+
+### Changed & Added — Customer Token Tracking Redesign & Timezone-Aware Departure Guidance
+
+- **Backend (`server/src/repositories/tokenRepository.js`, `server/src/services/predictionService.js`, `server/src/services/queueService.js`):**
+  - Included `establishment_timezone` in `tokenDetailSelect` and `buildCustomerTokenDto(row)`.
+  - Added pure `computeDepartureGuidance({ now, windowStartIso, travelTimeBufferMinutes, timeZone })` returning `HEAD BACK NOW` whenever recommended departure is now or in the past, or formatted in the establishment's IANA timezone (falling back safely to `UTC`).
+  - Exposed `establishment_timezone`, `should_head_back_now`, `departure_recommendation`, `server_now`, `called_at`, `service_started_at`, `completed_at`, and `cancelled_at` on customer token DTOs while preserving `recommended_return_prompt_at` for backward compatibility.
+  - Updated `formatDelayShiftMessage` to format delay-alert windows in the establishment's IANA timezone instead of hardcoded `UTC`.
+- **Frontend (`client/src/utils/formatters.js`, `client/src/utils/departureGuidance.js`, `client/src/pages/customer/LiveTokenPage.jsx`):**
+  - Added `formatIsoTimeInTimezone` and pure, node-testable helpers `getDepartureGuidance`, `computeQueueProgress` (`Issued → Verified → Called → Served`), and `getCallAlertContent`.
+  - Redesigned `LiveTokenPage.jsx` around a prominent mobile-first token hero (`token_code`, status, `Ahead`, `Serving`, `Counters`, 4-step progress bar), sticky top urgent alert (`YOUR TURN NOW — Please proceed to <counter>`) with clean state transitions (`IN_SERVICE`, `COMPLETED`, `CANCELLED`, `ABSENT`, `MISSED`), optional Web Audio chime + Browser `Notification` opt-in, honest offline notice, and `server_now` clock-offset sync.
+  - Moved travel-time preference into a compact collapsible `<details>` section near the bottom clearly stating it never changes queue position, and showed `HEAD BACK NOW` instead of past departure times.
+- **Tests (`tests/server/p13-customer-ux.test.js`):**
+  - Added unit and HTTP/Socket.IO integration tests covering past/exact departure times, IANA timezone midnight rollovers & invalid fallback, `formatDelayShiftMessage`, client UX helpers, live staff call (`TURN_CALLED`), call cancellation, `IN_SERVICE → COMPLETED`, and offline disconnect/reconnect + REST resync.
+
+### Verified
+
+- `npm.cmd --prefix client run build`: **Passed** (`8.34s`, `1741` modules).
+- `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks & strict role nav isolation passed.
+- `node --test --test-timeout=15000 tests/server/*.test.js`: **58 passed, 0 failed, 1 skipped** (`11120.17ms`).
+
+---
+
 ## [0.12.1-alpha] — 2026-12-24
 
 ### Fixed & Hardened — Strict Arrival-Verification Enforcement Before Calling

@@ -10,6 +10,7 @@ export function createTokenRepository(db) {
            qt.arrival_verified_at, qt.called_at, qt.service_started_at,
            qt.completed_at, qt.cancelled_at, qt.created_at, qt.updated_at,
            e.name AS establishment_name, e.category AS establishment_category,
+           e.timezone AS establishment_timezone,
            d.name AS department_name, s.name AS service_name,
            rq.label AS registration_qr_label,
            sc.label AS counter_label

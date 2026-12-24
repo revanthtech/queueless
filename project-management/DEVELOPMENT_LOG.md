@@ -4,6 +4,21 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Customer Token Tracking Redesign & Timezone Departure Guidance
+
+- **Summary:** Redesigned `/customer/track/:trackingToken` and `/customer/token/:trackingToken` (`LiveTokenPage.jsx`) to put queue status and urgent staff calls first: prominent token hero, `Ahead`/`Serving`/`Counters`, 4-step progress bar (`Issued → Verified → Called → Served`), sticky `YOUR TURN NOW — Please proceed to <counter>` alert with optional sound/browser notifications, honest offline banner, collapsible optional travel-buffer controls near the bottom, and establishment-timezone departure guidance showing `HEAD BACK NOW` instead of past times.
+- **Files Created / Updated:**
+  - Server: `server/src/repositories/tokenRepository.js`, `server/src/services/predictionService.js`, `server/src/services/queueService.js`
+  - Client: `client/src/utils/formatters.js`, `client/src/utils/departureGuidance.js`, `client/src/pages/customer/LiveTokenPage.jsx`
+  - Tests: `tests/server/p13-customer-ux.test.js`
+  - Docs: `CHANGELOG.md`, `docs/TESTING.md`, `project-management/DEVELOPMENT_LOG.md`, `project-management/HANDOFF.md`
+- **Tests Executed:**
+  - `npm.cmd --prefix client run build`: **Passed** (`8.34s`, `1741` modules).
+  - `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks & strict role nav isolation passed.
+  - `node --test --test-timeout=15000 tests/server/*.test.js`: **58 passed, 0 failed, 1 skipped** (`11120.17ms`).
+
+---
+
 ## 2026-12-24 — Arrival-Verification Enforcement Before Calling
 
 - **Summary:** Enforced strict business rule preventing staff from calling any customer (`Call` or `Call Next`) until arrival is verified (`status = 'ARRIVED_VERIFIED'`) via QR 2 scan or audited manual staff override (mandatory reason).

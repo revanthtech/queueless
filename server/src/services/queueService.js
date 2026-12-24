@@ -10,6 +10,7 @@ import {
   estimateServiceDuration,
   computeDynamicReturnWindow,
   shouldUpdateWindow,
+  computeDepartureGuidance,
   formatDelayShiftMessage,
   shouldEmitDelayAlert,
 } from './predictionService.js';
@@ -76,6 +77,14 @@ export function createQueueService({
     const currentlyServingCodes = await tokenRepo.getCurrentlyServingCodes(row.service_id, row.service_date);
     const activeCounters = await serviceRepo.countActiveCounters(row.service_id);
     const notifications = await tokenRepo.listNotifications(row.id);
+    const now = nowFn();
+    const establishmentTimezone = row.establishment_timezone || 'UTC';
+    const departure = computeDepartureGuidance({
+      now,
+      windowStartIso: row.estimated_return_window_start,
+      travelTimeBufferMinutes: row.travel_time_buffer_minutes,
+      timeZone: establishmentTimezone,
+    });
 
     return {
       token_code: row.token_code,
@@ -84,6 +93,7 @@ export function createQueueService({
       priority_level: row.priority_level,
       establishment_name: row.establishment_name,
       establishment_category: row.establishment_category,
+      establishment_timezone: establishmentTimezone,
       department_name: row.department_name,
       service_name: row.service_name,
       customer_name: row.customer_name,
@@ -95,12 +105,19 @@ export function createQueueService({
       estimated_return_window_start: row.estimated_return_window_start,
       estimated_return_window_end: row.estimated_return_window_end,
       recommended_return_prompt_at: row.recommended_return_prompt_at,
+      should_head_back_now: departure.shouldHeadBackNow,
+      departure_recommendation: departure.displayTimeLabel,
+      server_now: now.toISOString(),
       prediction_note:
         activeCounters > 0
           ? 'Estimated window only; times may shift based on live queue conditions.'
           : 'No active counters right now. Estimated window will update once service resumes.',
       last_prediction_updated_at: row.last_prediction_updated_at,
       arrival_verified_at: row.arrival_verified_at,
+      called_at: row.called_at || null,
+      service_started_at: row.service_started_at || null,
+      completed_at: row.completed_at || null,
+      cancelled_at: row.cancelled_at || null,
       registration_qr_label: row.registration_qr_label || null,
       created_at: row.created_at,
       notifications,
@@ -169,6 +186,7 @@ export function createQueueService({
         windowStartIso: prediction.estimatedReturnWindowStart,
         windowEndIso: prediction.estimatedReturnWindowEnd,
         delayReason: delayReason ?? service.delay_reason,
+        timeZone: service.timezone || 'UTC',
       });
       const latestAlert = await txPredRepo.findLatestDelayAlert(tok.id);
       if (

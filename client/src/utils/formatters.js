@@ -50,6 +50,29 @@ export function formatIsoTimeLocal(isoString) {
   }
 }
 
+export function formatIsoTimeInTimezone(isoString, timeZone = 'UTC') {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  const safeTz = (() => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone });
+      return timeZone;
+    } catch {
+      return 'UTC';
+    }
+  })();
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: safeTz,
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(11, 16);
+  }
+}
+
 export function cn(...classes) {
   return classes.filter(Boolean).join(' ');
 }

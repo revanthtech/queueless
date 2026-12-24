@@ -255,15 +255,92 @@ export function shouldUpdateWindow({
 }
 
 /**
- * Formats a concise human-readable UTC/range note for DELAY_ALERT messages without exact promises.
+ * Computes timezone-aware departure guidance from the establishment's IANA timezone.
+ * Never returns a past departure clock time — returns "HEAD BACK NOW" when due or past.
  */
-export function formatDelayShiftMessage({ windowStartIso, windowEndIso, delayReason }) {
+export function computeDepartureGuidance({
+  now = new Date(),
+  windowStartIso,
+  travelTimeBufferMinutes = 0,
+  timeZone = 'UTC',
+}) {
+  const safeTz = (() => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone });
+      return timeZone;
+    } catch {
+      return 'UTC';
+    }
+  })();
+
+  if (!windowStartIso) {
+    return {
+      shouldHeadBackNow: false,
+      isPastOrNow: false,
+      rawRecommendedAtIso: null,
+      displayTimeLabel: null,
+      timeZone: safeTz,
+    };
+  }
+
+  const startMs = new Date(windowStartIso).getTime();
+  if (Number.isNaN(startMs)) {
+    return {
+      shouldHeadBackNow: false,
+      isPastOrNow: false,
+      rawRecommendedAtIso: null,
+      displayTimeLabel: null,
+      timeZone: safeTz,
+    };
+  }
+
+  const clampedBuffer = Math.max(0, Number(travelTimeBufferMinutes) || 0);
+  const departureMs = startMs - clampedBuffer * 60 * 1000;
+  const rawRecommendedAtIso = new Date(departureMs).toISOString();
+
+  if (departureMs <= now.getTime()) {
+    return {
+      shouldHeadBackNow: true,
+      isPastOrNow: true,
+      rawRecommendedAtIso,
+      displayTimeLabel: 'HEAD BACK NOW',
+      timeZone: safeTz,
+    };
+  }
+
+  const formatted = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: safeTz,
+  }).format(new Date(departureMs));
+
+  return {
+    shouldHeadBackNow: false,
+    isPastOrNow: false,
+    rawRecommendedAtIso,
+    displayTimeLabel: formatted,
+    timeZone: safeTz,
+  };
+}
+
+/**
+ * Formats a concise human-readable range note for DELAY_ALERT messages in the establishment's IANA timezone.
+ */
+export function formatDelayShiftMessage({ windowStartIso, windowEndIso, delayReason, timeZone = 'UTC' }) {
+  const safeTz = (() => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone });
+      return timeZone;
+    } catch {
+      return 'UTC';
+    }
+  })();
   const formatHhMm = (iso) => {
     try {
       return new Intl.DateTimeFormat('en-US', {
         hour: 'numeric',
         minute: '2-digit',
-        timeZone: 'UTC',
+        timeZone: safeTz,
       }).format(new Date(iso));
     } catch {
       return iso.slice(11, 16);
@@ -271,7 +348,7 @@ export function formatDelayShiftMessage({ windowStartIso, windowEndIso, delayRea
   };
   const rangePart =
     windowStartIso && windowEndIso
-      ? ` Updated estimated window: ${formatHhMm(windowStartIso)} – ${formatHhMm(windowEndIso)} UTC.`
+      ? ` Updated estimated window: ${formatHhMm(windowStartIso)} – ${formatHhMm(windowEndIso)} (${safeTz}).`
       : ' Service is temporarily paused; we will update you when counters resume.';
   const reasonPart = delayReason ? ` Note: ${delayReason}` : '';
   return `Queue conditions shifted your return window.${rangePart}${reasonPart}`;
