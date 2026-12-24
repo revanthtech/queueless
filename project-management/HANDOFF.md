@@ -10,7 +10,8 @@
 ---
 
 ## 2. Last Completed Task
-- **P12-01 through P12-03:**
+- Enforced strict arrival-verification rule before `Call` / `Call Next` across `staffRepository.js`, `staffQueueService.js`, and `QueueManagementPage.jsx` (`409 ARRIVAL_VERIFICATION_REQUIRED` for unverified tokens, `404 QUEUE_EMPTY` when empty, verified priority & emergency order preserved, audited manual override unchanged).
+- Previous (`P12-01`–`P12-03`):
   - Verified live Render `/api/v1/health` (`200`, Turso `connected`), auth `401` guards, CSRF `403` mismatch rejection, API `404` JSON isolation, and Socket.IO polling + `wss://` unauthenticated room denials.
   - Added secure one-time CLI `server/src/db/bootstrapAdmin.js` (`npm run db:bootstrap`) — atomic, refuses re-run if any `ADMIN` exists, interactive hidden password prompt or `BOOTSTRAP_*` env vars, zero HTTP setup endpoint.
   - Replaced hardcoded demo pages on `/customer`, `/customer/track`, `/customer/token` with `ActiveTokenLookup.jsx` (auto-redirects to `LiveTokenPage` via `queueless_last_tracking_token` or shows honest QR scan + lookup empty state).
@@ -47,8 +48,8 @@
 ---
 
 ## 7. Tests Performed
-- `node --test --test-timeout=15000 tests/server/*.test.js` — **52 passed, 0 failed, 1 skipped** (`13965.88ms`), including `p12-bootstrap-and-live.test.js`.
-- `npm.cmd --prefix client run build` — **Passed** (`12.77s`, `1740` modules).
+- `node --test --test-timeout=15000 tests/server/*.test.js` — **53 passed, 0 failed, 1 skipped** (`12096.43ms`), including new arrival-verification enforcement test and updated E2E/lifecycle tests.
+- `npm.cmd --prefix client run build` — **Passed** (`24.83s`, `1740` modules).
 - `node tests/client/ssr-smoke.mjs` — **18/18 routes rendered**, zero demo-banner leaks, strict role nav isolation passed.
 
 ---

@@ -9,7 +9,7 @@ import { formatServiceDate } from '../utils/returnWindow.js';
 import { isDurationSampleOutlier } from './predictionService.js';
 
 const VERIFIABLE_STATUSES = new Set(['WAITING', 'NOTIFIED', 'DELAYED', 'ABSENT', 'REQUEUED']);
-const CALLABLE_STATUSES = new Set(['ARRIVED_VERIFIED', 'WAITING', 'NOTIFIED', 'DELAYED', 'REQUEUED']);
+const CALLABLE_STATUSES = new Set(['ARRIVED_VERIFIED']);
 
 function sanitizeReason(raw, label = 'reason') {
   const clean = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
@@ -242,7 +242,6 @@ export function createStaffQueueService({
       const now = nowFn();
       const nowIso = now.toISOString();
       const serviceDate = formatServiceDate(now, service.timezone);
-      const settings = await serviceRepo.getEffectiveSettings(establishmentId, service.id);
 
       const result = await runInTransaction(db, async (tx) => {
         const txStaffRepo = createStaffRepository(tx);
@@ -251,9 +250,16 @@ export function createStaffQueueService({
         const next = await txStaffRepo.pickNextEligible({
           serviceId: service.id,
           serviceDate,
-          preferVerified: settings.prefer_verified_on_call === 1,
         });
         if (!next) {
+          const waitingCount = await txTokenRepo.countActiveWaiting(service.id, serviceDate);
+          if (waitingCount > 0) {
+            throw new AppError(
+              409,
+              'ARRIVAL_VERIFICATION_REQUIRED',
+              'No arrival-verified customers are ready to be called. Verify a customer via Arrival QR or manual staff override first.',
+            );
+          }
           throw new AppError(404, 'QUEUE_EMPTY', 'No eligible waiting tokens in this queue.');
         }
 
@@ -317,6 +323,13 @@ export function createStaffQueueService({
         const row = await txStaffRepo.findTokenScoped(publicId, establishmentId);
         if (!row) {
           throw new AppError(404, 'TOKEN_NOT_FOUND', 'Token not found in your establishment.');
+        }
+        if (VERIFIABLE_STATUSES.has(row.status)) {
+          throw new AppError(
+            409,
+            'ARRIVAL_VERIFICATION_REQUIRED',
+            `Token ${row.token_code} cannot be called until arrival is verified. Ask the customer to scan the Arrival Verification QR or complete manual staff verification with a reason.`,
+          );
         }
         if (!CALLABLE_STATUSES.has(row.status)) {
           throw new AppError(409, 'INVALID_STATUS_TRANSITION', `Token ${row.token_code} cannot be called from ${row.status}.`);

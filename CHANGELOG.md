@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.12.1-alpha] — 2026-12-24
+
+### Fixed & Hardened — Strict Arrival-Verification Enforcement Before Calling
+
+- **Backend (`server/src/repositories/staffRepository.js`, `server/src/services/staffQueueService.js`):**
+  - Narrowed `CALLABLE_STATUSES` strictly to `ARRIVED_VERIFIED` — staff cannot call an unverified customer via either `POST /api/v1/staff/tokens/:publicId/call` or `POST /api/v1/staff/services/:serviceId/call-next`.
+  - Updated `pickNextEligible` to query `status = 'ARRIVED_VERIFIED'` only, preserving `EMERGENCY → PRIORITY → NORMAL` and `queue_order_key` ordering among verified customers.
+  - Direct attempts to call unverified tokens (or `call-next` when only unverified waiting tokens exist) return **`409 ARRIVAL_VERIFICATION_REQUIRED`** with an actionable message pointing to QR 2 or audited manual staff override; truly empty queues still return **`404 QUEUE_EMPTY`**.
+  - Audited manual staff arrival override (`POST /api/v1/staff/tokens/:publicId/verify-arrival`, mandatory reason + immutable history) and QR 2 verification remain unchanged.
+- **Frontend (`client/src/pages/staff/QueueManagementPage.jsx`):**
+  - Disabled the individual **Call** button on unverified rows with clear `title` and `aria-label` cues explaining arrival must be verified first.
+  - Disabled **Call next** when `0` `ARRIVED_VERIFIED` customers are waiting, and displays the ready count (`Call next (N ready)`) when verified customers exist.
+- **Tests (`tests/server/p7-p8-staff.test.js`, `tests/server/p9-security-e2e.test.js`):**
+  - Updated lifecycle and E2E concurrency tests (verifying both customers before concurrent `call-next`; `verified_before_call_pct: 100` and verified `EMERGENCY` called first).
+  - Added dedicated test verifying `404 QUEUE_EMPTY`, `409 ARRIVAL_VERIFICATION_REQUIRED` on direct unverified/EMERGENCY bypass, QR 2 verification, manual staff override, and priority ordering.
+
+### Verified
+
+- `node --test --test-timeout=15000 tests/server/*.test.js`: **53 passed, 0 failed, 1 skipped** (`12096.43ms`).
+- `npm.cmd --prefix client run build`: **Passed** (`24.83s`, `1740` modules).
+- `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks & strict role nav isolation passed.
+
+---
+
 ## [0.12.0-alpha] — 2026-12-24
 
 ### Added, Changed & Verified — Phase 12: Production Integration Fixes & Secure Bootstrap

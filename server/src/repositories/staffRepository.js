@@ -111,30 +111,20 @@ export function createStaffRepository(db) {
         [publicId, establishmentId],
       );
     },
-    async pickNextEligible({ serviceId, serviceDate, preferVerified }) {
-      const sql = preferVerified
-        ? `SELECT id, public_id, tracking_token, token_code, status, priority_level, queue_order_key
-           FROM queue_tokens
-           WHERE service_id = ?
-             AND service_date = ?
-             AND status IN ('ARRIVED_VERIFIED', 'WAITING', 'NOTIFIED', 'DELAYED', 'REQUEUED')
-           ORDER BY
-             CASE WHEN status = 'ARRIVED_VERIFIED' THEN 0 ELSE 1 END ASC,
-             CASE priority_level WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END ASC,
-             queue_order_key ASC,
-             id ASC
-           LIMIT 1`
-        : `SELECT id, public_id, tracking_token, token_code, status, priority_level, queue_order_key
-           FROM queue_tokens
-           WHERE service_id = ?
-             AND service_date = ?
-             AND status IN ('ARRIVED_VERIFIED', 'WAITING', 'NOTIFIED', 'DELAYED', 'REQUEUED')
-           ORDER BY
-             CASE priority_level WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END ASC,
-             queue_order_key ASC,
-             id ASC
-           LIMIT 1`;
-      return db.get(sql, [serviceId, serviceDate]);
+    async pickNextEligible({ serviceId, serviceDate }) {
+      return db.get(
+        `SELECT id, public_id, tracking_token, token_code, status, priority_level, queue_order_key
+         FROM queue_tokens
+         WHERE service_id = ?
+           AND service_date = ?
+           AND status = 'ARRIVED_VERIFIED'
+         ORDER BY
+           CASE priority_level WHEN 'EMERGENCY' THEN 0 WHEN 'PRIORITY' THEN 1 ELSE 2 END ASC,
+           queue_order_key ASC,
+           id ASC
+         LIMIT 1`,
+        [serviceId, serviceDate],
+      );
     },
     async updateStatus({ tokenId, status, now }) {
       await db.run('UPDATE queue_tokens SET status = ?, updated_at = ? WHERE id = ?', [status, now, tokenId]);

@@ -190,7 +190,7 @@ test('P7-03: Manual staff arrival override requires reason, audits immutably, re
   }
 });
 
-test('Staff full lifecycle: Call Next prefers verified arrival, starts/completes service & records duration sample', async () => {
+test('Staff full lifecycle: Call Next requires verified arrival, starts/completes service & records duration sample', async () => {
   const env = await setupStaffTestEnv();
   const sockets = [];
   try {
@@ -207,6 +207,16 @@ test('Staff full lifecycle: Call Next prefers verified arrival, starts/completes
         body: JSON.stringify(body),
       });
 
+    // Neither token is verified yet -> both Call Next and direct Call MUST fail with 409 ARRIVAL_VERIFICATION_REQUIRED
+    const blockedNext = await post(`/api/v1/staff/services/${env.svcA}/call-next`, { counter_id: env.cnt1 });
+    assert.equal(blockedNext.status, 409);
+    assert.equal((await blockedNext.json()).error.code, 'ARRIVAL_VERIFICATION_REQUIRED');
+
+    const blockedDirect = await post(`/api/v1/staff/tokens/${row1.public_id}/call`, { counter_id: env.cnt1 });
+    assert.equal(blockedDirect.status, 409);
+    assert.equal((await blockedDirect.json()).error.code, 'ARRIVAL_VERIFICATION_REQUIRED');
+
+    // Verify t2 manually so Call Next picks verified t2 (leaving unverified t1 ineligible)
     assert.equal((await post(`/api/v1/staff/tokens/${row2.public_id}/verify-arrival`, { reason: 'At desk' })).status, 200);
 
     const custSock = createClient(env.baseUrl, { transports: ['websocket'], forceNew: true });
@@ -220,6 +230,13 @@ test('Staff full lifecycle: Call Next prefers verified arrival, starts/completes
     assert.equal((await callRes.json()).data.token_code, t2.token_code);
     assert.equal((await calledP).status, 'CALLED');
 
+    // Second Call Next MUST be blocked because t1 has NOT verified arrival yet
+    const callResBlocked = await post(`/api/v1/staff/services/${env.svcA}/call-next`, { counter_id: env.cnt2 });
+    assert.equal(callResBlocked.status, 409);
+    assert.equal((await callResBlocked.json()).error.code, 'ARRIVAL_VERIFICATION_REQUIRED');
+
+    // Once t1 is manually verified with a mandatory reason, Call Next succeeds
+    assert.equal((await post(`/api/v1/staff/tokens/${row1.public_id}/verify-arrival`, { reason: 'Confirmed at desk' })).status, 200);
     const callRes2 = await post(`/api/v1/staff/services/${env.svcA}/call-next`, { counter_id: env.cnt2 });
     assert.equal(callRes2.status, 200);
     assert.equal((await callRes2.json()).data.token_code, t1.token_code);
@@ -238,6 +255,77 @@ test('Staff full lifecycle: Call Next prefers verified arrival, starts/completes
     assert.ok(row1.public_id);
   } finally {
     sockets.forEach((s) => s.disconnect());
+    await env.close();
+  }
+});
+
+test('Arrival verification enforcement: empty queue returns 404, unverified EMERGENCY never bypasses verification, verified priority order preserved', async () => {
+  const env = await setupStaffTestEnv();
+  try {
+    const staffCookie = await env.loginCookie('staff@a.local');
+    const post = (path, body = {}) =>
+      fetch(`${env.baseUrl}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffCookie },
+        body: JSON.stringify(body),
+      });
+
+    // Empty queue returns 404 QUEUE_EMPTY
+    const emptyRes = await post(`/api/v1/staff/services/${env.svcA}/call-next`, { counter_id: env.cnt1 });
+    assert.equal(emptyRes.status, 404);
+    assert.equal((await emptyRes.json()).error.code, 'QUEUE_EMPTY');
+
+    // Add QR 2 for customer verification check
+    const nowIso = new Date().toISOString();
+    const arrQr = await env.db.run(
+      `INSERT INTO qr_codes (establishment_id, qr_token, qr_type, label, is_active, created_at)
+       VALUES ((SELECT establishment_id FROM services s JOIN departments d ON d.id = s.department_id WHERE s.id = ?), 'arr_enforce_desk_001', 'ARRIVAL_VERIFICATION', 'Desk', 1, ?)`,
+      [env.svcA, nowIso],
+    );
+    assert.ok(arrQr.lastInsertRowid);
+
+    const normal = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const emergency = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const prio = (await env.queueService.registerToken({ qrToken: env.regQrA.qr_token, serviceId: env.svcA })).token;
+    const normalRow = await env.db.get('SELECT public_id FROM queue_tokens WHERE tracking_token = ?', [normal.tracking_token]);
+    const emergencyRow = await env.db.get('SELECT public_id FROM queue_tokens WHERE tracking_token = ?', [emergency.tracking_token]);
+    const prioRow = await env.db.get('SELECT public_id FROM queue_tokens WHERE tracking_token = ?', [prio.tracking_token]);
+
+    // Elevate emergency & priority while unverified
+    const elevate = (pubId, level) =>
+      fetch(`${env.baseUrl}/api/v1/staff/tokens/${pubId}/priority`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173', Cookie: staffCookie },
+        body: JSON.stringify({ priority_level: level, reason_category: 'MEDICAL_EMERGENCY' }),
+      });
+    assert.equal((await elevate(emergencyRow.public_id, 'EMERGENCY')).status, 200);
+    assert.equal((await elevate(prioRow.public_id, 'PRIORITY')).status, 200);
+
+    // Direct API bypass against unverified EMERGENCY token is strictly blocked
+    const bypassEmergency = await post(`/api/v1/staff/tokens/${emergencyRow.public_id}/call`, { counter_id: env.cnt1 });
+    assert.equal(bypassEmergency.status, 409);
+    assert.equal((await bypassEmergency.json()).error.code, 'ARRIVAL_VERIFICATION_REQUIRED');
+
+    // Verify normal via QR 2 and priority via manual staff override; emergency still unverified
+    await env.queueService.verifyArrival({ rawTrackingToken: normal.tracking_token, qrToken: 'arr_enforce_desk_001' });
+    assert.equal((await post(`/api/v1/staff/tokens/${prioRow.public_id}/verify-arrival`, { reason: 'Present in lobby' })).status, 200);
+
+    // Call Next picks verified PRIORITY ahead of verified NORMAL, skipping unverified EMERGENCY
+    const first = await post(`/api/v1/staff/services/${env.svcA}/call-next`, { counter_id: env.cnt1 });
+    assert.equal(first.status, 200);
+    assert.equal((await first.json()).data.token_code, prio.token_code);
+
+    // Once EMERGENCY is verified manually with a reason, it immediately precedes verified NORMAL
+    assert.equal((await post(`/api/v1/staff/tokens/${emergencyRow.public_id}/verify-arrival`, { reason: 'Brought via ambulance' })).status, 200);
+    const second = await post(`/api/v1/staff/services/${env.svcA}/call-next`, { counter_id: env.cnt2 });
+    assert.equal(second.status, 200);
+    assert.equal((await second.json()).data.token_code, emergency.token_code);
+
+    // Individual Call works on remaining verified NORMAL token
+    const third = await post(`/api/v1/staff/tokens/${normalRow.public_id}/call`, { counter_id: env.cnt1 });
+    assert.equal(third.status, 200);
+    assert.equal((await third.json()).data.token_code, normal.token_code);
+  } finally {
     await env.close();
   }
 });

@@ -178,6 +178,7 @@ export function QueueManagementPage() {
   // Signed-in LIVE staff view
   if (isStaff) {
     const rawTokens = queueData?.tokens || [];
+    const verifiedReadyCount = rawTokens.filter((t) => t.status === 'ARRIVED_VERIFIED').length;
     const q = searchQuery.trim().toLowerCase();
     const filtered = rawTokens.filter((t) => {
       if (!matchesFilter(t, activeFilter)) return false;
@@ -226,16 +227,21 @@ export function QueueManagementPage() {
               </Button>
               <Button
                 size="sm"
-                disabled={!selectedServiceId}
+                disabled={!selectedServiceId || verifiedReadyCount === 0}
+                title={
+                  verifiedReadyCount === 0
+                    ? 'Verify a customer arrival (QR 2 or manual override) before calling next'
+                    : `Call next arrival-verified customer (${verifiedReadyCount} ready)`
+                }
                 onClick={() =>
                   runAction(
                     () => apiClient.callNext(selectedServiceId, selectedCounterId),
-                    'Called next eligible token.',
+                    'Called next arrival-verified token.',
                   )
                 }
               >
                 <Megaphone className="h-4 w-4" aria-hidden="true" />
-                Call next
+                {verifiedReadyCount > 0 ? `Call next (${verifiedReadyCount} ready)` : 'Call next'}
               </Button>
             </div>
           }
@@ -364,7 +370,9 @@ export function QueueManagementPage() {
                         <Button
                           size="sm"
                           variant="secondary"
-                          onClick={() => runAction(() => apiClient.callSpecific(row.public_id, selectedCounterId))}
+                          disabled
+                          title="Arrival must be verified before calling this customer"
+                          aria-label={`Call ${row.token_code} disabled until arrival is verified`}
                         >
                           Call
                         </Button>

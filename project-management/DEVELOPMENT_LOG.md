@@ -4,6 +4,17 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Arrival-Verification Enforcement Before Calling
+
+- **Summary:** Enforced strict business rule preventing staff from calling any customer (`Call` or `Call Next`) until arrival is verified (`status = 'ARRIVED_VERIFIED'`) via QR 2 scan or audited manual staff override (mandatory reason).
+- **Files Updated:** `server/src/repositories/staffRepository.js`, `server/src/services/staffQueueService.js`, `client/src/pages/staff/QueueManagementPage.jsx`, `tests/server/p7-p8-staff.test.js`, `tests/server/p9-security-e2e.test.js`, `CHANGELOG.md`, `docs/TESTING.md`, `project-management/HANDOFF.md`.
+- **Tests Executed:**
+  - `node --test --test-timeout=15000 tests/server/*.test.js`: **53 passed, 0 failed, 1 skipped** (`12096.43ms`).
+  - `npm.cmd --prefix client run build`: **Passed** (`24.83s`, `1740` modules).
+  - `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered**, zero demo-banner leaks & strict role nav isolation passed.
+
+---
+
 ## 2026-12-24 — Phase 12: Production Integration Fixes & Secure Bootstrap (`P12-01`–`P12-03`)
 
 - **Summary:** Diagnosed live Render deployment (`https://queueless-dxq4.onrender.com`): backend, Turso, CSRF, and Socket.IO WSS are healthy, while Turso had `0` rows across all 14 domain tables and `/customer*` still rendered Phase 2 mock fixtures. Implemented secure one-time `bootstrapAdmin.js` CLI, replaced `/customer`, `/customer/track`, and `/customer/token` mock pages with live `ActiveTokenLookup` (auto-redirects to `LiveTokenPage` via `sessionStorage` or shows honest QR scan + lookup empty state), and replaced signed-out Staff/Admin demo fallbacks with clean Sign-in prompts.

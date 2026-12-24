@@ -536,6 +536,13 @@ test('P9 E2E: full dual-QR -> Socket.IO (incl. counter & priority alerts) -> sta
     assert.equal(staffPrio.new_priority, 'EMERGENCY');
     assert.equal(adminPrio.reason_category, 'MEDICAL_EMERGENCY');
 
+    // Verify Bob's arrival via Arrival QR so both Alice and Bob are ARRIVED_VERIFIED before concurrent Call Next
+    const bobArrRes = await env.req(`/api/v1/public/tokens/${bobRes.json.data.tracking_token}/verify-arrival`, {
+      method: 'POST',
+      body: { qr_token: arrQr.qr_token },
+    });
+    assert.equal(bobArrRes.status, 200);
+
     // Staff activates counter2 & calls next concurrently for BOTH counters -> zero double assignment!
     await env.req(`/api/v1/staff/counters/${counter2.id}/status`, {
       method: 'PATCH',
@@ -549,6 +556,8 @@ test('P9 E2E: full dual-QR -> Socket.IO (incl. counter & priority alerts) -> sta
     assert.equal(call1.status, 200);
     assert.equal(call2.status, 200);
     assert.notEqual(call1.json.data.public_id, call2.json.data.public_id, 'Concurrent Call Next must never double-assign');
+    // Verified EMERGENCY Bob must be called first!
+    assert.equal(call1.json.data.public_id, bobPublicId);
 
     // Illegal transition guard: CALLED -> COMPLETED directly returns 409
     const alicePublicId = qTokens.find((t) => t.customer_name === 'Alice').public_id;
@@ -586,7 +595,7 @@ test('P9 E2E: full dual-QR -> Socket.IO (incl. counter & priority alerts) -> sta
     assert.equal(summary.total_issued, 2);
     assert.equal(summary.completed_count, 1);
     assert.equal(summary.priority_override_count, 1);
-    assert.equal(summary.verified_before_call_pct, 50);
+    assert.equal(summary.verified_before_call_pct, 100);
 
     const peak = (await env.req('/api/v1/admin/analytics/peak-hours', { cookie: admin.cookie })).json.data;
     assert.ok(peak.length >= 1);
