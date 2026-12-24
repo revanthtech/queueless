@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added — Phase 4 Milestone P4-01: QR Generation & Scanning Packages
+
+- Recorded `ADR-016` (`PD-004` resolved): `qrcode` (SVG / data URL generation) in `server/` and `html5-qrcode` (mobile camera scanning) in `client/`.
+- Installed `qrcode` (`server/`, 0 vulnerabilities) and `html5-qrcode` (`client/`, 0 vulnerabilities).
+
+---
+
 ## [0.3.0-alpha] — 2026-12-24
 
 ### Added — Phase 3: Backend and Database (Complete)

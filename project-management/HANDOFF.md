@@ -5,25 +5,25 @@
 ---
 
 ## 1. Current Development Phase
-- **Phase 3: Backend and database** — **Completed** (`P3-01` through `P3-04` done, verified, committed & pushed)
-- **Next Phase:** Phase 4: Customer registration and QR tokens (**Not Started** — awaiting `PD-004` QR generation decision)
+- **Phase 4: Customer registration and QR tokens** — **In Progress** (`P4-01` completed; next: `P4-02`)
 
 ---
 
 ## 2. Last Completed Task
-- **P3-04 (and Phase 3 complete):** Implemented `node:crypto` `scrypt` password hashing, `HttpOnly` SQLite cookie sessions (SHA-256 hashed tokens only), expiry pruning, login rate limiting (`429` + `Retry-After`), RBAC (`STAFF`, `ADMIN`) & single-establishment scoping middleware (`ADR-015`), `/api/v1/auth/{login,logout,me}`, opt-in idempotent `db/seed.js`, and `tests/server/p3-04-auth.test.js`. All `19/19` server tests and frontend build passed.
+- **P4-01:** Recorded `ADR-016` (`PD-004` / `UA-004` resolved) and installed `qrcode` in `server/` and `html5-qrcode` in `client/` (both `0` vulnerabilities). Existing tests & build stayed green.
 
 ---
 
 ## 3. Current Task
-- None active (Phase 3 is complete and paused cleanly before Phase 4).
+- None active — ready to start **`P4-02`** (QR repository/service, `qrcode` SVG & data URL generation, Admin QR management endpoints, and public `GET /api/v1/public/qr/:qrToken` validation endpoint).
 
 ---
 
 ## 4. Pending Tasks
-- **Before Phase 4:** Confirm **`PD-004`** (QR code *generation* approach for printable posters; `html5-qrcode` handles scanning) and confirm permission to install `html5-qrcode` in `client/`.
-- **Phase 4 tasks (`P4-01`–`P4-05`):** `REGISTRATION` QR validation API, atomic daily token sequence & idempotent token issuance, `html5-qrcode` scanner UI with camera fallback, and real digital token card view.
-- **Optional visual check (`ENV-004`):** Live browser spot-check of refined Phase 2 frontend at `390px`, `768px`, and `1280px`.
+- **`P4-02`:** Implement QR validation & generation backend (`REGISTRATION` vs `ARRIVAL_VERIFICATION`) + automated tests.
+- **`P4-03`:** Implement atomic daily token sequence, idempotent token issuance, and server-validated arrival verification endpoint + concurrency/cross-establishment tests.
+- **`P4-04`:** Build `html5-qrcode` scanner component with manual fallback and customer registration flow.
+- **`P4-05`:** Connect live digital token card & tracking view to backend APIs (preserving clearly marked demo preview on `/customer`).
 
 ---
 

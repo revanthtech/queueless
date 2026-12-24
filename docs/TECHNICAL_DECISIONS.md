@@ -108,10 +108,18 @@ This document records approved technology choices and foundational architecture 
 - **Context:** The schema retains `establishment_id` on every operational entity for long-term extensibility, while v1 needs clear authorization boundaries without unnecessary multi-tenant UI complexity.
 - **Decision:** In v1, every `STAFF` and `ADMIN` account is scoped to a single non-null `establishment_id` enforced on every protected API query/mutation and future Socket.IO room join. Retain `establishment_id` across all tables so multi-establishment support remains possible later.
 
+## ADR-016: QR Generation (`qrcode`) and Scanning (`html5-qrcode`)
+- **Status:** Accepted (Phase 4 Approved Decision — resolves `PD-004` / `UA-004`)
+- **Context:** QueueLess requires dual physical QR codes (`REGISTRATION` vs `ARRIVAL_VERIFICATION`) that carry zero personal information, passwords, session tokens, or internal sequential database IDs. `html5-qrcode` covers camera scanning only.
+- **Decision:**
+  - **Generation (`server/`):** Install open-source **`qrcode`** to render opaque QR URLs/tokens as **SVG** or **data URL** images cleanly for Admin posters and API output.
+  - **Scanning (`client/`):** Install approved **`html5-qrcode`** for mobile-first in-browser QR scanning with clear permission handling and manual fallback code input.
+- **Security Consequences:** QR payloads encode only opaque high-entropy `qr_token` strings (or public URLs containing them). A successful client scan is never trusted as proof of registration or arrival without server-side validation (`qr_type`, active/revoked, expiry, establishment match, and token status).
+
 ## Pending Decisions (Require Approval Before Relevant Phase)
 - **PD-001:** ~~Frontend bundler/scaffolding tool (e.g., Vite) for Phase 2.~~ **Resolved by ADR-012.**
 - **PD-002:** ~~SQLite Node.js driver (`better-sqlite3` vs `sqlite3` vs Node built-in `node:sqlite`) for Phase 3.~~ **Resolved by ADR-013.**
 - **PD-003:** ~~Authentication mechanism (`HttpOnly` session cookies vs JWT) and password hashing library (`bcrypt`/`argon2`/Node `crypto.scrypt`) for Phase 3.~~ **Resolved by ADR-014.**
-- **PD-004:** QR code *generation* approach for Admin printable posters (e.g., lightweight open-source package vs client canvas/SVG) for Phase 4/8.
+- **PD-004:** ~~QR code *generation* approach for Admin printable posters (e.g., lightweight open-source package vs client canvas/SVG) for Phase 4/8.~~ **Resolved by ADR-016.**
 - **PD-005:** Automated test runner(s) (`node:test` built-in vs additional JS testing libraries) for Phase 9.
 - **PD-006:** Hosting platform / cloud environment for Phase 10.

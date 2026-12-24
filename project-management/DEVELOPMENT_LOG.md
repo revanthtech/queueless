@@ -4,6 +4,16 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 4 Milestone P4-01: QR Decisions & Package Setup
+
+- **Summary:** Recorded approved QR generation/scanning decision (`ADR-016`, resolving `PD-004` / `UA-004`) and installed `qrcode` in `server/` and `html5-qrcode` in `client/`.
+- **Packages Installed:**
+  - `server/`: `qrcode` (`+29 packages`, `0 vulnerabilities`)
+  - `client/`: `html5-qrcode` (`+1 package`, `0 vulnerabilities`)
+- **Docs Updated:** `docs/TECHNICAL_DECISIONS.md` (`ADR-016`), `project-management/KNOWN_ISSUES.md`, `project-management/TASK_TRACKER.md`, `project-management/DEVELOPMENT_LOG.md`, `project-management/HANDOFF.md`, `CHANGELOG.md`.
+
+---
+
 ## 2026-12-24 — Phase 3 Milestone P3-04: Authentication, RBAC, Rate Limiting & Seed
 
 - **Summary:** Completed Phase 3 backend authentication, authorization, session security, opt-in dev seeding, and automated test coverage using zero additional npm dependencies.
