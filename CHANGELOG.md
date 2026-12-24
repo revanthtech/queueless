@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.10.0-alpha] — 2026-12-24
+
+### Added & Hardened — Phase 10: Production Readiness Tooling
+
+- **Single-Service Production Static Serving (`server/src/app.js`, `env.js`, `securityHeaders.js`, `.env.example`):**
+  - Serves built React SPA from `client/dist` (`SERVE_CLIENT=true` default in production) with immutable 1-year caching for `/assets/*` and `no-cache` for `index.html`.
+  - SPA fallback strictly skips `/api/*`, `/socket.io/*`, and missing `/assets/*` paths (returning JSON/asset `404` instead of HTML).
+  - Applies tailored CSP split: strict `default-src 'none'; frame-ancestors 'none'` on `/api/*` and self-hosted SPA CSP allowing `data:` QR images, `blob:`/`camera=(self)` for `html5-qrcode`, and `ws:`/`wss:` for Socket.IO.
+  - Production `APP_PUBLIC_URL` enforces `https://` for non-localhost hosts (explicit `ALLOW_INSECURE_HTTP=true` opt-out for isolated local tests).
+- **Online SQLite Backup & Safe Restore CLIs (`server/src/db/backup.js`, `restore.js`, `server/package.json`):**
+  - Built on Node.js 24 built-in `node:sqlite` `backup()` API (safe during live WAL-mode writes), normalizes backup snapshots to portable single-file `DELETE` journal mode with zero orphaned `-wal`/`-shm` sidecars, verifies `PRAGMA integrity_check;`, computes SHA-256 checksum, and atomically swaps via temp sibling files.
+  - Safe restore refuses missing/corrupt backups, refuses overwriting existing DBs without `--force`, and automatically creates a timestamped `*.pre-restore-*.sqlite` safety copy before swapping.
+- **GitHub Actions CI & Reproducible SSR Check (`.github/workflows/ci.yml`, `tests/client/ssr-smoke.mjs`):**
+  - Runs on Node.js 24 with least-privilege `contents: read`: installs dependencies (`npm ci`), builds `client/dist`, runs full 48-test server suite (`--test-timeout=15000`), and executes 18-route SSR + role-isolation checks.
+- **Tests (`tests/server/p10-production.test.js`):** Fixed WAL sidecar cleanup in `backup.js`/`restore.js`, keep-alive socket draining (`closeAllConnections`) in `p10-production.test.js`, and `/api/v1/health` envelope assertion (`body.data.status`).
+- **Deployment Guide (`docs/DEPLOYMENT.md`):** Updated with full production build/startup commands, env contract, HTTPS/proxy setup, SQLite single-writer/persistence rules, backup/retention/restore drill, troubleshooting, CI pipeline, smoke checklist, and rollback procedure.
+
+### Verified
+
+- `node --test --test-timeout=15000 tests/server/*.test.js`: **48/48 passed** (`8275.15ms`).
+- `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered cleanly**, `extractQrToken`, and role navigation isolation passed.
+- `.github/workflows/ci.yml`: Structural/tab/order check passed (full YAML parsing unavailable locally — no PyYAML installed).
+- External live deployment (`PD-006`), on-device mobile HTTPS camera check (`ENV-002`), and Chrome DevTools visual check (`ENV-004`) remain pending.
+
+---
+
 ## [0.9.0-alpha] — 2026-12-24
 
 ### Security, Fixed & Verified — Phase 9: Testing and Security

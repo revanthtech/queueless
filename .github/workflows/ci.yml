@@ -1,0 +1,47 @@
+name: QueueLess CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Test & SSR Smoke
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 (required for built-in node:sqlite)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+
+      - name: Install client dependencies
+        run: npm ci
+        working-directory: client
+
+      - name: Build frontend production bundle
+        run: npm run build
+        working-directory: client
+
+      - name: Run full server test suite (unit, security, E2E, backup/restore, static serving)
+        run: npm test
+        working-directory: server
+
+      - name: Run SSR route & role navigation isolation checks
+        run: node tests/client/ssr-smoke.mjs

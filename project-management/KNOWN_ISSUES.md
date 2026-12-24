@@ -9,7 +9,10 @@
   - `server/src/server.js` `emitterProxy` omitted `emitPriorityAlert` and `emitCounterUpdated`, preventing live Socket.IO delivery of priority alerts and counter status changes in production topology. Fixed and covered by `tests/server/p9-security-e2e.test.js`.
   - `client/src/pages/admin/AdminQrPostersPage.jsx` used `dangerouslySetInnerHTML` for QR SVG preview; replaced with `<img src={qr.data_url} ... />` (0 dangerous DOM sinks across `client/src/`).
   - Hardened IP-level login spray rate limiting, public tracking read rate limiting, API `Content-Security-Policy` header, password length bounds (`<= 128`), IANA timezone validation, email format validation, duplicate department rename handling (`409`), and `priority-audit` `limit` clamping (`1..200`).
-- No known open critical/high defects. See `ENV-002` and `ENV-004` below for genuine manual/device verification limitations.
+- **Fixed in Phase 10:**
+  - `server/src/db/backup.js` initially left `*.tmp-*-wal`/`*-shm` sidecars after `verifySqliteIntegrity` opened a WAL-mode snapshot. Fixed by normalizing backup snapshots to `PRAGMA journal_mode = DELETE;` and cleaning up sidecars in `backup.js` & `restore.js`.
+  - Added `--test-timeout=15000` to `server/package.json` `test` script and explicit keep-alive connection draining (`closeAllConnections?.()`) in `p10-production.test.js` after diagnosing a test shutdown hang caused by an assertion throwing before undici bodies were drained.
+- No known open critical/high defects. See `ENV-002`, `ENV-004`, and `UA-010` (`PD-006`) below for remaining external/manual items.
 
 ---
 

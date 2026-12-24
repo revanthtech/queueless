@@ -4,6 +4,24 @@ Chronological record of meaningful project actions. Record only what was **actua
 
 ---
 
+## 2026-12-24 — Phase 10: Production Readiness Tooling
+
+- **Summary:** Implemented single-service Express static serving of `client/dist` with SPA/API CSP split and strict `/api/*` + `/socket.io/*` + `/assets/*` exclusions, online SQLite backup and safe restore CLIs using Node.js 24 built-in `node:sqlite` `backup()`, GitHub Actions CI workflow (`.github/workflows/ci.yml`), reproducible repo SSR smoke check (`tests/client/ssr-smoke.mjs`), Phase 10 tests (`tests/server/p10-production.test.js`), and comprehensive `docs/DEPLOYMENT.md` runbook.
+- **Root-Cause Fixes During Verification:**
+  - `backup.js` left `*.tmp-*-wal`/`*-shm` sidecars after read-only `integrity_check` opened a WAL-mode snapshot. Fixed by switching backup temp files to `PRAGMA journal_mode = DELETE;` and adding `cleanupTempArtifacts` in `backup.js`/`restore.js`.
+  - `p10-production.test.js` hung on server shutdown after an assertion mismatch (`healthJson.status` vs `healthJson.data.status`) left `undici` keep-alive sockets open. Fixed envelope assertion, drained `fetch()` bodies, and added `closeAllConnections?.()` in cleanup; added `--test-timeout=15000` to `server/package.json`.
+- **Files Created / Updated:**
+  - Server: `server/src/config/env.js`, `server/src/middleware/securityHeaders.js`, `server/src/app.js`, `server/src/db/{backup,restore}.js`, `server/.env.example`, `server/package.json`
+  - CI & Tests: `.github/workflows/ci.yml`, `tests/client/ssr-smoke.mjs`, `tests/server/p10-production.test.js`
+  - Docs: `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/{DEPLOYMENT,TESTING}.md`, `project-management/{KNOWN_ISSUES,MASTER_PLAN,TASK_TRACKER,DEVELOPMENT_LOG,HANDOFF}.md`
+- **Tests Executed:**
+  - `node --test --test-timeout=15000 tests/server/*.test.js`: **48/48 passed** (`8275.15ms`).
+  - `node tests/client/ssr-smoke.mjs`: **18/18 routes rendered cleanly**, `extractQrToken` & role navigation isolation passed.
+  - `.github/workflows/ci.yml`: Structural/tab/order validation passed (PyYAML not installed locally).
+- **Pending External Items:** Hosting provider selection (`PD-006`), real mobile HTTPS camera test (`ENV-002`), live Chrome DevTools QA (`ENV-004`).
+
+---
+
 ## 2026-12-24 — Phase 9: Testing and Security (`P9-01`–`P9-03`)
 
 - **Summary:** Audited backend auth/session/RBAC/isolation/rate-limit/CSRF/XSS/SQLi/QR security and frontend DOM sinks/copy; fixed a high-severity Socket.IO `emitterProxy` forwarding bug in `server.js`; hardened headers, rate limiters, input validation, and QR poster rendering; added `tests/server/p9-security-e2e.test.js` covering end-to-end, security, concurrency, and isolation scenarios; recorded `ADR-017` (`PD-005`).

@@ -114,6 +114,6 @@
 
 | ID | Task | Area | Status | Dependencies | Notes |
 | --- | --- | --- | --- | --- | --- |
-| P10-01 | Confirm hosting provider with persistent disk & HTTPS (PD-006) | Decision | Not Started | Phase 9 | Must support single-writer SQLite |
-| P10-02 | Deploy production build, configure env vars & test backups/restore | DevOps | Not Started | P10-01 | Smoke-test camera + WSS |
-| P10-03 | Finalize documentation, screenshots, `CHANGELOG.md` & release tag | Docs | Not Started | P10-02 | Update `HANDOFF.md` |
+| P10-01 | Confirm hosting provider with persistent disk & HTTPS (PD-006) | Decision | Blocked | Phase 9 | Awaiting user selection of external host with persistent SQLite disk + HTTPS/WSS |
+| P10-02 | Deploy production build, configure env vars & test backups/restore | DevOps | In Progress | P10-01 | Local production tooling completed: `client/dist` static serving, SPA/API CSP, online `node:sqlite` backup/restore CLIs, CI workflow, `48/48` tests passing; awaiting live host |
+| P10-03 | Finalize documentation, screenshots, `CHANGELOG.md` & release tag | Docs | In Progress | P10-02 | `docs/DEPLOYMENT.md`, `TESTING.md`, `CHANGELOG.md`, `HANDOFF.md` updated; live screenshots & `v1.0.0` tag follow external deploy |

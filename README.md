@@ -10,11 +10,12 @@ QueueLess eliminates unnecessary physical waiting at hospitals, clinics, salons,
 
 ## Current Status
 
-- **Phase:** Phase 9 — Testing and security (**Completed**)
+- **Phase:** Phase 10 — Production readiness tooling (**Completed locally**; external hosting provider `PD-006` pending approval)
 - **Frontend (`client/`):** Vite + React (JavaScript) + Tailwind CSS v4 + `html5-qrcode` + lazy-loaded `socket.io-client` + live Staff/Admin dashboards (0 dangerous DOM sinks; `data_url` QR posters)
-- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync`, 14 domain tables) + `qrcode` + `socket.io` + deterministic `predictionService` + hardened security headers/CSP, dual login & read rate limiting, fixed `emitterProxy`, and strict validation
-- **Tests (`tests/`):** `45/45` automated `node:test` server, security, concurrency, E2E & Socket.IO tests passing + `18/18` SSR routes verified + role navigation isolation checks passed
-- **Next Phase:** Phase 10 — Deployment and final documentation (select hosting provider `PD-006`, deploy over HTTPS/WSS with persistent SQLite disk, run backup/restore drill & real-device camera check `ENV-002`)
+- **Backend (`server/`):** Express (`^4.21.2`) + `node:sqlite` (`DatabaseSync` + online `backup()`) + `qrcode` + `socket.io` + deterministic `predictionService` + single-service `client/dist` static serving with SPA/API CSP split + backup/restore CLIs
+- **CI/CD (`.github/workflows/ci.yml`):** Automated Node.js 24 install, client build, 48-test server suite, and 18-route SSR smoke check
+- **Tests (`tests/`):** `48/48` automated `node:test` server/security/concurrency/E2E/static-serving/backup-restore tests passing (`8.28s`) + `18/18` SSR routes verified (`tests/client/ssr-smoke.mjs`)
+- **Remaining Before Live Launch:** Choose persistent-disk HTTPS/WSS hosting provider (`PD-006` / `UA-010`), run on-device mobile HTTPS camera check (`ENV-002`), and visual spot-check (`ENV-004`)
 
 ---
 
@@ -121,7 +122,7 @@ QueueLess/
 7. **Phase 7:** Physical return verification *(Completed — real mobile HTTPS camera check tracked under `ENV-002`)*
 8. **Phase 8:** Staff and admin dashboards *(Completed)*
 9. **Phase 9:** Testing and security *(Completed — real mobile HTTPS camera check `ENV-002` & live browser check `ENV-004` tracked for release)*
-10. **Phase 10:** Deployment and final documentation *(Not Started — next)*
+10. **Phase 10:** Deployment and final documentation *(In Progress — local production tooling, backup/restore, CI & runbook completed; external host `PD-006` pending)*
 
 ---
 

@@ -92,13 +92,33 @@ export function loadConfig(overrides = {}) {
     throw new Error('Invalid SESSION_COOKIE_NAME: use 3-40 alphanumeric, underscore, or hyphen characters');
   }
 
+  const appPublicUrl = (env.APP_PUBLIC_URL || allowedOrigins[0] || 'http://localhost:5173').replace(/\/+$/, '');
+  const isLocalPublicUrl = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(appPublicUrl);
+  const allowInsecureHttp = env.ALLOW_INSECURE_HTTP === 'true' || env.ALLOW_INSECURE_HTTP === '1';
+  if (isProduction && !appPublicUrl.startsWith('https://') && !isLocalPublicUrl && !allowInsecureHttp) {
+    throw new Error(
+      'APP_PUBLIC_URL must use https:// in production so mobile browsers allow camera QR scanning (set ALLOW_INSECURE_HTTP=true only for isolated local tests)',
+    );
+  }
+
+  const serveClient =
+    env.SERVE_CLIENT !== undefined && env.SERVE_CLIENT !== ''
+      ? env.SERVE_CLIENT === 'true' || env.SERVE_CLIENT === '1'
+      : isProduction;
+  const rawClientDistDir = env.CLIENT_DIST_DIR || '../client/dist';
+  const clientDistDir = path.isAbsolute(rawClientDistDir)
+    ? rawClientDistDir
+    : path.resolve(SERVER_ROOT, rawClientDistDir);
+
   return {
     nodeEnv,
     isProduction,
     port,
     databasePath,
     allowedOrigins,
-    appPublicUrl: (env.APP_PUBLIC_URL || allowedOrigins[0] || 'http://localhost:5173').replace(/\/+$/, ''),
+    appPublicUrl,
+    serveClient,
+    clientDistDir,
     sessionCookieName,
     sessionTtlHours: parsePositiveInt(env.SESSION_TTL_HOURS, 12, 'SESSION_TTL_HOURS'),
     loginRateLimitWindowMs: parsePositiveInt(

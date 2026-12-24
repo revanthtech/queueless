@@ -1,116 +1,189 @@
-# QueueLess — Deployment & Environment Plan
+# QueueLess — Deployment & Production Operations Guide
 
-> **Status:** Planned deployment guide (Phase 1). No deployment has been started and **no hosting provider or paid service has been selected**. Provider selection requires explicit approval before Phase 10.
+> **Status:** Production-readiness tooling completed in **Phase 10** (single-service static serving, SPA/API CSP split, online SQLite backup & safe restore CLIs, GitHub Actions CI). Live cloud hosting provider selection (**`PD-006` / `UA-010`**) remains open for explicit approval before external deployment.
 
 ---
 
 ## 1. Environment Matrix
 
-| Environment | Purpose | Database | HTTPS Requirement |
+| Environment | Purpose | Database | HTTPS / WSS Requirement |
 | --- | --- | --- | --- |
-| **Local Development** | Feature development & debugging | Local SQLite file (gitignored) | HTTP on `localhost` works for camera testing; LAN mobile testing requires HTTPS tunnel/cert |
-| **Staging** *(optional)* | Pre-release verification & real-device QR testing | Isolated staging SQLite file | **Mandatory HTTPS** (required by browsers for `html5-qrcode`) |
-| **Production** | Live establishment usage | Persistent-volume SQLite file with automated backups | **Mandatory HTTPS** + WebSocket (`wss://`) |
+| **Local Development** | Feature development & debugging | Local SQLite file (`server/data/queueless.sqlite`, gitignored) | HTTP on `localhost` works for camera testing; LAN mobile testing requires HTTPS tunnel/cert |
+| **Staging** *(recommended)* | Pre-release verification & real-device QR testing | Isolated staging SQLite file | **Mandatory HTTPS + WSS** (required by browsers for `html5-qrcode`) |
+| **Production** | Live establishment usage | Persistent-volume SQLite file with daily online backups | **Mandatory HTTPS + WSS** |
 
 ---
 
-## 2. Planned Deployment Topology
+## 2. Production Deployment Topology (Single-Service Mode)
 
 ```text
 Internet (HTTPS / WSS)
         │
         ▼
-  Reverse Proxy / TLS Termination (handles HTTPS + WebSocket upgrade)
+  Reverse Proxy / TLS Termination (HTTPS + WebSocket Upgrade + X-Forwarded-For/Proto)
         │
-        ├── Static React Build (`client/dist` or served by Express in single-service mode)
-        └── Node.js + Express.js + Socket.IO Server (`server/`, single instance)
+        ▼
+  Single Node.js 24 Process (`server/src/server.js`)
+        ├── `/api/v1/*`     → Express REST API (strict JSON CSP: `default-src 'none'`)
+        ├── `/socket.io/*`  → Socket.IO real-time engine (WebSocket + polling fallback)
+        ├── `/assets/*`     → Hashed Vite bundles (`immutable`, 1-year cache)
+        └── `/*`            → `client/dist/index.html` SPA fallback (`no-cache`, SPA CSP)
                 │
                 ▼
-         Persistent Disk Volume → SQLite DB file (+ WAL/SHM files)
+         Persistent Disk Volume → SQLite DB file (+ `-wal` / `-shm` files)
 ```
 
-### Critical SQLite Hosting Requirement
-- The production host **must** provide a **persistent local disk** (ephemeral serverless filesystems will wipe the SQLite database on restart/redeploy).
-- Run a **single writer Node.js process** against the SQLite file (avoid multi-instance auto-scaling on SQLite unless an approved database migration occurs later).
+### Critical SQLite Hosting Requirements
+- **Persistent local disk is mandatory.** Do **not** deploy SQLite onto ephemeral serverless filesystems (redeploys/restarts will wipe queue data).
+- Run a **single Node.js writer process** per SQLite database file. Do not horizontally auto-scale multiple server replicas against the same SQLite file.
+- Store `DATABASE_PATH` **outside** the repository checkout (e.g., `/var/lib/queueless/queueless.sqlite`).
 
 ---
 
-## 3. Environment Variables Contract (Names Only — Never Commit Real Values)
+## 3. Production Installation, Build & Startup Commands
 
-A `.env.example` template with dummy placeholders will be created in Phase 3. Real `.env` files are strictly blocked by `.gitignore`.
+Requires **Node.js 24+** (for built-in `node:sqlite` including `backup()`).
 
-| Variable | Scope | Purpose |
-| --- | --- | --- |
-| `NODE_ENV` | Server | `development`, `test`, or `production` |
-| `PORT` | Server | HTTP listening port (e.g., `4000`) |
-| `DATABASE_PATH` | Server | Filesystem path to SQLite DB (outside repo root in prod) |
-| `CLIENT_ORIGIN` | Server | Allowed CORS origin(s) for REST and Socket.IO |
-| `APP_PUBLIC_URL` | Server | Base HTTPS URL encoded inside printed QR codes |
-| `SESSION_SECRET` | Server | High-entropy random secret for signing sessions/tokens |
-| `INITIAL_ADMIN_EMAIL` | Server (bootstrap only) | Seeded first admin login (remove/rotate after setup) |
-| `INITIAL_ADMIN_PASSWORD` | Server (bootstrap only) | Seeded first admin password (rotate immediately after first login) |
-| `LOG_LEVEL` | Server | `info`, `warn`, `error`, `debug` |
-| `RATE_LIMIT_WINDOW_MS` | Server | Rate-limit window configuration |
-| `RATE_LIMIT_MAX_REQUESTS` | Server | Rate-limit threshold per window |
-| `VITE_API_BASE_URL` *(or chosen bundler prefix)* | Client (build-time) | Public backend API base URL (never put secrets in client env!) |
-| `VITE_SOCKET_URL` *(or chosen bundler prefix)* | Client (build-time) | Public Socket.IO server URL |
+```bash
+# 1. Install locked dependencies
+npm --prefix server ci --omit=dev
+npm --prefix client ci
 
-> **Security Rule:** Never prefix secrets with client-exposed prefixes (`VITE_`, `REACT_APP_`, etc.). Anything shipped to `client/` is public.
+# 2. Build the React production bundle into client/dist
+npm --prefix client run build
 
----
+# 3. Run idempotent SQLite migrations
+npm --prefix server run db:migrate
 
-## 4. Camera / HTTPS Requirement (`html5-qrcode`)
+# 4. Start the production server (serves API + Socket.IO + client/dist)
+NODE_ENV=production npm --prefix server start
+```
 
-Mobile browsers (Chrome on Android, Safari on iOS) **block camera access** on insecure `http://` origins (except `localhost`). Therefore:
-- Production and remote mobile testing **must** use valid TLS/HTTPS certificates.
-- Confirm `Permissions-Policy` HTTP headers do **not** accidentally block `camera=(self)`.
+> On Windows PowerShell where `npm.ps1` is blocked by execution policy (`ENV-005`), invoke `npm.cmd`.
 
 ---
 
-## 5. Reverse Proxy & Socket.IO Requirements
+## 4. Required & Optional Environment Variables
 
-If deployed behind a reverse proxy (e.g., Nginx or platform load balancer):
-- Enable WebSocket upgrade headers (`Upgrade`, `Connection "upgrade"`).
-- Set reasonable read/send timeouts so idle real-time sockets stay healthy.
-- Configure `trust proxy` correctly in Express so rate limiting and secure cookies detect client IPs and HTTPS accurately.
+Copy `server/.env.example` to your server environment / host secret manager (**never commit real `.env` files**):
 
----
+| Variable | Required in Prod | Default | Purpose |
+| --- | --- | --- | --- |
+| `NODE_ENV` | Yes | `development` | Set to `production` to enable HSTS, `Secure` cookies, fail-fast checks, and static serving |
+| `PORT` | No | `4000` | HTTP port bound by Express & Socket.IO |
+| `DATABASE_PATH` | Yes | `./data/queueless.sqlite` | Absolute path on persistent volume (outside repo root) |
+| `CLIENT_ORIGIN` | **Yes** | *(none in prod)* | Comma-separated exact HTTPS origins allowed by CORS & CSRF Origin checks |
+| `APP_PUBLIC_URL` | **Yes** | First `CLIENT_ORIGIN` | Base **`https://`** URL encoded inside printed QR codes (startup fails if non-HTTPS non-localhost unless `ALLOW_INSECURE_HTTP=true`) |
+| `SERVE_CLIENT` | No | `true` in prod | Serve built React SPA from `client/dist` (`false` if frontend is hosted separately) |
+| `CLIENT_DIST_DIR` | No | `../client/dist` | Custom absolute/relative path to built frontend bundle |
+| `SESSION_COOKIE_NAME` | No | `ql_session` | `HttpOnly` session cookie name (3–40 safe chars) |
+| `SESSION_TTL_HOURS` | No | `12` | Server-side SQLite session lifetime |
+| `LOGIN_RATE_LIMIT_WINDOW_MS` | No | `900000` | Login throttle window (15 min) |
+| `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` | No | `10` | Per-IP+email attempts per window (IP-only spray limit is `max(5×, 25)`) |
+| `TRUST_PROXY` | Behind proxy | `0` | Set to `1` behind a single reverse proxy so client IPs & HTTPS detection work accurately |
+| `LOG_LEVEL` | No | `info` | `info`, `warn`, `error`, `debug`, or `silent` |
+| `ALLOW_INSECURE_HTTP` | No | `false` | **Local smoke tests only.** Never enable in production (`html5-qrcode` requires HTTPS) |
+| `SEED_*` | Bootstrap only | *(none)* | Used only by `npm --prefix server run db:seed`; remove immediately after initial admin setup and rotate passwords |
 
-## 6. SQLite Backup & Restore Plan
-
-- **Backup:** Perform scheduled online backups using SQLite's safe backup API or `sqlite3 <db> ".backup <dest>"` (do **not** blindly copy a live DB file mid-write without handling WAL).
-- **Frequency:** Daily automated snapshot minimum + pre-deployment manual snapshot before schema migrations.
-- **Retention & Off-site Copy:** Store encrypted backups separately from the live server volume (exact destination pending hosting decision).
-- **Restore Drill:** Periodically verify backups can be opened cleanly with `PRAGMA integrity_check;`.
-
----
-
-## 7. Security Hardening Checklist (Pre-Phase 10 Go-Live)
-
-- [ ] Strong unique `SESSION_SECRET` set via host secret manager.
-- [ ] HTTPS enforced (HTTP → HTTPS redirect).
-- [ ] Strict CORS allowlist matching `CLIENT_ORIGIN` (no `*` with credentials).
-- [ ] Security headers configured (CSP permitting self + camera + WSS, X-Content-Type-Options, frame protections).
-- [ ] Rate limits verified on login, QR registration, and tracking endpoints.
-- [ ] Stack traces disabled in production error responses.
-- [ ] Initial bootstrap admin credentials rotated or removed.
-- [ ] Database file not reachable via static file serving.
-- [ ] Dependencies audited with zero known critical vulnerabilities.
+> **Security Note:** Never add secrets to `client/` (`VITE_*`). Everything in `client/dist` is public. QueueLess stores session tokens as SHA-256 hashes in SQLite (`sessions` table), so no separate JWT signing secret is required (`ADR-014`).
 
 ---
 
-## 8. CI/CD Outline (Future — GitHub)
+## 5. HTTPS, Security Headers & Reverse-Proxy Configuration
 
-Once code & tests exist:
-1. Pull request / push runs install, lint (if approved), unit/integration tests against ephemeral SQLite, and client production build.
-2. Deployment happens only after green checks + manual confirmation/release tag.
-3. Post-deploy smoke test checks `/api/v1/health`, QR validation, Socket.IO connection, and HTTPS camera access.
+- **Camera access (`html5-qrcode`):** Mobile Chrome & Safari block `getUserMedia()` on insecure `http://` origins. Serve exclusively over valid TLS (`https://`).
+- **Headers applied automatically by `server/src/middleware/securityHeaders.js`:**
+  - `/api/*`: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`
+  - Frontend SPA & assets: `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
+  - Both: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Resource-Policy: same-site`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, and `Strict-Transport-Security: max-age=31536000; includeSubDomains` (production only).
+- **Reverse-proxy checklist (e.g., Nginx / Caddy / managed TLS):**
+  - Terminate TLS and redirect HTTP → HTTPS.
+  - Forward `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto: https`.
+  - Forward WebSocket upgrade headers (`Upgrade $http_upgrade`, `Connection "upgrade"`) for `/socket.io/`.
+  - Set proxy read/send timeouts ≥ `60s` to keep Socket.IO connections healthy.
+
+---
+
+## 6. SQLite Online Backup, Retention & Safe Restore Procedures
+
+### 6.1 Online Backup (`node:sqlite` `backup()` API)
+Safe to run **while the server is running** in WAL mode (never blindly `cp` a live WAL database):
+
+```bash
+# Default output: <DATABASE_DIR>/backups/queueless-backup-<timestamp>.sqlite
+npm --prefix server run db:backup
+
+# Explicit source & destination
+node server/src/db/backup.js --source /var/lib/queueless/queueless.sqlite --out /var/backups/queueless/daily.sqlite
+```
+
+What `server/src/db/backup.js` guarantees:
+1. Uses built-in `node:sqlite` `backup()` into a temporary sibling file (`*.tmp-*`).
+2. Runs `PRAGMA integrity_check;` on the temp file before committing.
+3. Prints JSON metadata including `sizeBytes`, `sha256`, and `integrity: "ok"`.
+4. Atomically renames temp → final path and cleans up partial temp files on error.
+
+### 6.2 Recommended Schedule & Retention
+- **Daily automated backup** (cron / host scheduler) retained **30 days**.
+- **Pre-deployment backup** taken manually before every release/migration.
+- **Off-host copy:** Sync verified backups (encrypted at rest) off the primary VM/volume.
+- **Monthly restore drill:** Restore a backup to a scratch path and confirm `PRAGMA integrity_check` returns `ok`.
+
+### 6.3 Safe Restore Procedure
+Stop the QueueLess server before overwriting the live database file.
+
+```bash
+# Restore to a fresh path (fails safely if target already exists)
+node server/src/db/restore.js --from /var/backups/queueless/daily.sqlite --target /tmp/test-restore.sqlite
+
+# Overwrite an existing database (requires --force AND automatically creates a *.pre-restore-*.sqlite safety copy)
+node server/src/db/restore.js --from /var/backups/queueless/daily.sqlite --target /var/lib/queueless/queueless.sqlite --force
+```
+
+Safety guarantees enforced by `server/src/db/restore.js`:
+- Rejects missing, unreadable, or corrupt backups (`PRAGMA integrity_check` must equal `ok`) **before** touching the target.
+- Refuses to overwrite an existing DB unless `--force` is explicitly provided.
+- Automatically snapshots the existing DB (`<target>.pre-restore-<timestamp>.sqlite`) via online backup before swapping.
+- Stages to a sibling temp file, clears stale `-wal`/`-shm` sidecars right before atomic rename, verifies integrity after swap, and cleans up temp files on failure.
+
+---
+
+## 7. Health Checks, Logging & Troubleshooting
+
+- **Health endpoint:** `GET /api/v1/health` returns `200` with `{ "data": { "status": "ok", "database": "connected", "timestamp": "..." } }` when SQLite responds, or `503` if DB connectivity fails.
+- **Logging:** Structured concise request logs (`requestLogger`) and safe error messages (`errorHandler`). Stack traces are never exposed to clients.
+- **Common troubleshooting:**
+  - *Startup exits with `CLIENT_ORIGIN must be explicitly configured`:* Set `CLIENT_ORIGIN` to the exact `https://` origin(s).
+  - *Startup exits with `APP_PUBLIC_URL must use https://`:* Configure HTTPS URL for QR codes (do not use `ALLOW_INSECURE_HTTP` in real deployments).
+  - *`403 CSRF_ORIGIN_REQUIRED` behind proxy:* Verify the reverse proxy preserves `Origin` header on state-changing requests.
+  - *Mobile camera blocked (`html5-qrcode`):* Confirm valid HTTPS cert and that no upstream proxy strips `Permissions-Policy: camera=(self)`.
+  - *Socket.IO stuck in `Reconnecting…`:* Confirm reverse proxy forwards `Upgrade` / `Connection: upgrade` headers for `/socket.io/`.
+
+---
+
+## 8. CI/CD & Pre-Deploy Verification
+
+GitHub Actions workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs automatically on pushes and PRs to `main` on **Node.js 24**:
+1. `npm ci` in `server/` and `client/`
+2. `npm run build` in `client/`
+3. `npm test` in `server/` (all unit, security, concurrency, E2E, static-serving, and backup/restore tests)
+4. `node tests/client/ssr-smoke.mjs` (18-route SSR render + strict role navigation isolation checks)
+
+### Post-Deploy Smoke Test Checklist
+- [ ] `GET /api/v1/health` returns `200` over HTTPS.
+- [ ] `/` and deep route `/customer/token/trk_demo` return `200` HTML with SPA CSP.
+- [ ] `/api/v1/unknown` returns JSON `404` (never HTML).
+- [ ] Admin login sets `HttpOnly; Secure; SameSite=Lax` cookie.
+- [ ] Real mobile phone (`ENV-002`, Android Chrome & iOS Safari) scans both Step 1 `REGISTRATION` and Step 2 `ARRIVAL_VERIFICATION` QR codes over HTTPS.
+- [ ] Live Socket.IO updates show **`Live`** badge over `wss://`.
+- [ ] Online backup CLI produces a verified snapshot (`integrity: "ok"`).
 
 ---
 
 ## 9. Rollback Procedure
 
-1. Stop or switch traffic back to the previous application build/commit.
-2. If a database migration is incompatible with the previous version, restore the pre-deployment SQLite snapshot (keeping a copy of the current DB for forensic analysis).
-3. Verify `/api/v1/health`, live queue read, and real-time broadcasts.
-4. Record the incident and findings in `project-management/KNOWN_ISSUES.md` and `DEVELOPMENT_LOG.md`.
+1. Take a pre-rollback snapshot with `npm --prefix server run db:backup` (keep for forensic inspection).
+2. Revert the server/client deployment to the previous verified Git commit/release tag and rebuild `client/dist`.
+3. If a migration is incompatible with the previous version, restore the pre-deployment backup with `node server/src/db/restore.js --from <pre-deploy-backup> --target <DATABASE_PATH> --force`.
+4. Restart the single Node.js process and verify `/api/v1/health`, Admin login, QR scan, and Socket.IO updates.
+5. Record the incident and root cause in `project-management/KNOWN_ISSUES.md` and `project-management/DEVELOPMENT_LOG.md`.
